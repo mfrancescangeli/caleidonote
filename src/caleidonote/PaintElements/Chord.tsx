@@ -73,14 +73,12 @@ export class Chord extends Symbol
             ctx.scale(7,7);
             if (this.alt === -1)
             {
-                ctx.translate(0.0,-0.2);
-                DrawUtils.drawFlat(ctx);
+                DrawUtils.drawGlyph(ctx, 'accidentalFlat', -0.1, -0.7, 1);
                 xOffset = 7;
             }
             else if (this.alt === 1)
             {
-                ctx.translate(0.2,-0.9);
-                DrawUtils.drawSharp(ctx);
+                DrawUtils.drawGlyph(ctx, 'accidentalSharp', -0.1, -1.1, 1);
                 xOffset = 7;
             }
             ctx.restore();

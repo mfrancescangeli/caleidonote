@@ -1,6 +1,9 @@
 import Symbol from './Symbol';
 import NotePaintContext from './NotePaintContext';
 
+// in staff spaces
+export const staffLineWidth = 0.1;
+
 class Staff extends Symbol
 {
     constructor(context :NotePaintContext)
@@ -10,7 +13,7 @@ class Staff extends Symbol
         
     draw = (ctx : CanvasRenderingContext2D) :void =>
     {
-        ctx.lineWidth = 0.6;
+        ctx.lineWidth = staffLineWidth * this.context.space;
       
         ctx.beginPath();
         

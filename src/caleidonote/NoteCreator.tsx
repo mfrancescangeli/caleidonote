@@ -178,17 +178,18 @@ export class NoteCreator
         yield this.chord(note, alt, type);
     }
 
-    *generateRest()
+    // spacing: distance to the next note, in staff spaces
+    *generateRest(spacing = 3)
     {
         let r = this.rest();
-        this.moveCursor(this.context.space * 3);
+        this.moveCursor(this.context.space * spacing);
         yield r;
     }
 
-    *generateNote(deg :number, alt :number=0)
+    *generateNote(deg :number, alt :number=0, spacing = 3)
     {
         let n = this.note(deg, alt);
-        this.moveCursor(this.context.space * 3);
+        this.moveCursor(this.context.space * spacing);
         this.tie.note(n);
         this.group.note(n);
         this.nplet.note(n);

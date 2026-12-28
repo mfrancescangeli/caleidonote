@@ -8,9 +8,16 @@
 
 .parentDiv
 {
+    position: relative;
     overflow: hidden;
     margin-bottom: 16px;
     border: 1px solid black;
+}
+.clef
+{
+    position: absolute;
+    left: 0;
+    top: 0;
 }
 .scrollingDiv
 {

@@ -1,6 +1,6 @@
 import Symbol, {BBox} from './Symbol'
 import Line from './Line'
-import Note from './Note'
+import Note, { stemWidth } from './Note'
 import NotePaintContext from './NotePaintContext';
 import * as Utils from './Utils'
 
@@ -56,8 +56,9 @@ export class Beam extends Symbol
                 var _y = this.getY(note.centerX + note.getstemX(this.barAbove));
                 note.setstemH(_y - note.centerY);
             }
-            let x1 = notes[0].centerX-0.5;
-            let x2 = notes[notes.length-1].centerX + 0.5;
+            // up to the outer side of the stems
+            let x1 = notes[0].centerX - stemWidth/2 * context.space;
+            let x2 = notes[notes.length-1].centerX + stemWidth/2 * context.space;
             if (notes[0].stem)
             {
                 x1+= notes[0].stem.x;

@@ -3,6 +3,8 @@ import Symbol from './Symbol'
 import * as Utils from './Utils'
 import Note from './Note'
 import Line from './Line'
+import { drawGlyph, glyphWidth } from './DrawUtils'
+import { GlyphName } from './glyphs'
 
 // Triplets and such. All of the notes have to be passed
 class NPlet extends Symbol
@@ -72,8 +74,9 @@ class NPlet extends Symbol
     
     draw = (ctx :CanvasRenderingContext2D) :void =>
     {
-        ctx.font = "15px serif";
-        ctx.fillText(this.notes.length.toString(), this.centerX, this.centerY);
+        const { space } = this.context;
+        const digit = `tuplet${this.notes.length}` as GlyphName;
+        drawGlyph(ctx, digit, this.centerX - glyphWidth(digit)/2 * space, this.centerY, space);
     };
 };
 

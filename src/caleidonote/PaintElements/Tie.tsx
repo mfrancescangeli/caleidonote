@@ -18,6 +18,7 @@ class Tie extends Symbol
         
     draw = (ctx : CanvasRenderingContext2D) :void =>
     {
+        ctx.lineWidth = 0.5;
         ctx.beginPath();
         let x3 = this.centerX + this.dX*0.2;
         let x4 = this.centerX + this.dX*0.8;

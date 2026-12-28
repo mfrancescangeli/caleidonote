@@ -1,93 +1,45 @@
-export function drawFlat(ctx: CanvasRenderingContext2D)
+import { GlyphName, glyphs } from './glyphs';
+
+const unitsPerSpace = 250;
+const paths: { [name: string]: Path2D } = {};
+
+// Size of a symbol, in staff spaces from its origin
+export function glyphBox(name: GlyphName)
 {
-    //flat
-    ctx.lineWidth = 0.15;
-    ctx.beginPath();
-    ctx.moveTo(0.0,-1.7);
-    ctx.lineTo(0,0.2);
-    ctx.stroke();
-    ctx.beginPath()
-    ctx.moveTo(0.0,0.2);
-    ctx.bezierCurveTo(0.9,-0.4, 0.9,-0.8, 0, -0.4);
-    ctx.bezierCurveTo(0.6,-0.7, 0.8,-0.3, 0,  0.2);
-    ctx.fill();
-    ctx.stroke();
+    const { left, right, top, bottom } = glyphs[name];
+    return { left: left / unitsPerSpace, right: right / unitsPerSpace, top: top / unitsPerSpace, bottom: bottom / unitsPerSpace };
 }
 
-export function drawNatural(ctx: CanvasRenderingContext2D)
+export function glyphWidth(name: GlyphName): number
 {
-    ctx.lineWidth = 0.15;
-    ctx.beginPath();
-    ctx.moveTo(-0.25,-1.2);
-    ctx.lineTo(-0.25,+0.5);
-    ctx.moveTo(+0.25,-0.5);
-    ctx.lineTo(+0.25,+1.2);
-    ctx.stroke();
-
-    ctx.lineWidth = 0.2;
-    ctx.beginPath();
-    ctx.moveTo(-0.25,-0.3);
-    ctx.lineTo(+0.25,-0.45);
-    ctx.moveTo(-0.25,+0.45);
-    ctx.lineTo(+0.25,+0.3);
-    ctx.stroke();
+    return glyphs[name].right / unitsPerSpace;
 }
 
-export function drawSharp(ctx: CanvasRenderingContext2D)
+// Draws a music symbol with its origin (left end, baseline) at x, y. space is the size of a staff space
+export function drawGlyph(ctx: CanvasRenderingContext2D, name: GlyphName, x: number, y: number, space: number)
 {
-    //sharp
-    ctx.lineWidth = 0.15;
-        
-    ctx.transform(1,-0.3, 0, 1, 0, 0);  
-    
-    ctx.beginPath();
-    ctx.moveTo(-0.2,-1);
-    ctx.lineTo(-0.2,+1);
-    ctx.moveTo(+0.2,-1);
-    ctx.lineTo(+0.2,+1);
-    ctx.stroke();
-    
-    ctx.lineWidth = 0.2;
-    ctx.beginPath();
-    ctx.moveTo(-0.45,-0.4);
-    ctx.lineTo(+0.45,-0.4);
-    ctx.moveTo(-0.45,0.4);
-    ctx.lineTo(+0.45,0.4);
-    ctx.stroke();
+    paths[name] = paths[name] || new Path2D(glyphs[name].path);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(space / unitsPerSpace, space / unitsPerSpace);
+    ctx.fill(paths[name]);
+    ctx.restore();
 }
- 
-export function drawDots( x: number, pitch: number, dots: number, ctx: CanvasRenderingContext2D )
+
+const dotGap = 0.35;
+const dotStep = 0.6;
+
+// How far the dots reach, in staff spaces from the end of the note
+export function dotsWidth(dots: number): number
 {
-    // Draw dots
-    if ( dots > 0 )
+    return dots > 0 ? dotGap + glyphWidth('augmentationDot') + dotStep * (dots - 1) : 0;
+}
+
+// x: the end of the note. Dots never sit on a line, which is where even pitches are
+export function drawDots(ctx: CanvasRenderingContext2D, dots: number, x: number, y: number, onLine: boolean, space: number)
+{
+    for (let i = 0; i < dots; ++i)
     {
-        let _y = 0;
-        let _x = x;
-        if ( pitch % 2 === 0 )
-        {
-            _y = -0.3;
-        }
-        ctx.beginPath();
-        for ( var i=0; i < dots; ++i)
-        {
-            ctx.arc(_x,_y,0.15,0,2*Math.PI);
-            _x += 0.7;
-        }
-        ctx.fill();
-    }
-}
-
-export function drawStaff(left :number, right :number, space :number, ctx :CanvasRenderingContext2D)
-{
-    var i;
-    ctx.lineWidth = 0.6;
-      
-    for ( i = 0; i < 5; ++i )
-    {
-      var y = i * space - (space*2);
-      ctx.beginPath();
-      ctx.moveTo(left, y);
-      ctx.lineTo(right, y);
-      ctx.stroke();
+        drawGlyph(ctx, 'augmentationDot', x + (dotGap + dotStep * i) * space, y - (onLine ? 0.5 * space : 0), space);
     }
 }

@@ -1,6 +1,7 @@
 import * as React from 'react';
 import './App.css'
 import Painter from './Painter'
+import Clef from './Clef'
 
 type ScrollerProps =
 {
@@ -13,7 +14,14 @@ type ScrollerProps =
 type ScrollerState =
 {
     width: number;
+    resolution: number;     // pixels of the screen for each pixel of the page
 };
+
+// the canvas is wider than what is visible, so that it can slide before it has to be drawn again
+const widthRatio = 2.5;
+
+// browsers do not draw canvases wider than this
+const maxPixels = 16384;
 
 // enough for the staff, ledger lines and chord names at zoom 1
 const baseHeight = 200;
@@ -38,7 +46,9 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
             let m = this.mainDiv.current;
             if (m)
             {            
-                this.setState( {width: m.clientWidth});
+                const width = m.clientWidth;
+                const resolution = Math.min(window.devicePixelRatio || 1, maxPixels / (width * widthRatio));
+                this.setState( {width, resolution});
                 this.reset();
             }
         }
@@ -85,12 +95,18 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
 
     private paintBackground = (ctx: CanvasRenderingContext2D) : void =>
     {
-        ctx.clearRect(0,0,this.state.width*2.5, this.height());
+        ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
         ctx.save();
-        ctx.translate(0,this.height()/2);
-        ctx.scale(this.props.zoom, this.props.zoom);
+        this.toScoreUnits(ctx);
         this.props.painter.paintBackground(ctx);
         ctx.restore();
+    }
+
+    private toScoreUnits = (ctx: CanvasRenderingContext2D) : void =>
+    {
+        const scale = this.props.zoom * this.state.resolution;
+        ctx.translate(0, ctx.canvas.height/2);
+        ctx.scale(scale, scale);
     }
 
     // The score area grows when zooming in, so that nothing is cut off
@@ -127,8 +143,7 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
     private paintInternal = (ctx: CanvasRenderingContext2D, untilX: number)=>
     {
         ctx.save();
-        ctx.translate(0,this.height()/2);
-        ctx.scale(this.props.zoom, this.props.zoom);
+        this.toScoreUnits(ctx);
         while (this.rightmostDrawn < untilX)
         {
             this.rightmostDrawn = this.props.painter.paint(ctx);
@@ -184,9 +199,14 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
     render()
     {
         //console.log(this.state);
+        const height = this.height();
+        const width = this.state ? this.state.width * widthRatio : 0;
+        const resolution = this.state ? this.state.resolution : 1;
         return (
-        <div ref={this.mainDiv} className="parentDiv" style={{height: this.height()}}>
-        {this.state && <canvas ref={this.canvas} className="scrollingDiv" width={this.state.width*2.5} height={this.height()}/> }
+        <div ref={this.mainDiv} className="parentDiv" style={{height}}>
+        {this.state && <canvas ref={this.canvas} className="scrollingDiv" style={{width, height}}
+            width={Math.round(width * resolution)} height={Math.round(height * resolution)}/> }
+        <Clef zoom={this.props.zoom} height={height}/>
         </div>
         );
     }

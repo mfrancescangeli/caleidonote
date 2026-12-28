@@ -91,7 +91,7 @@ it('puts bar lines between the notes, clear of their sharps and flats', () =>
     bars.slice(0, 5).forEach((bar, i) =>
     {
         expect(left(bar)).toBeGreaterThan(notes[i].centerX + 12);
-        expect(bar.centerX + bar.bb.right()).toBeLessThan(notes[i + 1].centerX - 25);
+        expect(bar.centerX + bar.bb.right()).toBeLessThan(notes[i + 1].centerX + notes[i + 1].signLeft() - 2);
     });
 });
 

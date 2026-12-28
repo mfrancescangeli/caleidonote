@@ -48,8 +48,11 @@ fetches one more Symbol. Generators are lazy `function*`s, so infinite loops are
 | `Fetcher.tsx` | Look-ahead buffer between generator and painter |
 | `Painter.tsx`, `PainterNote.tsx` | Painter interface and its implementation |
 | `Scroller.tsx` | Animation and canvas |
+| `Clef.tsx` | Treble clef, fixed on top of the sliding canvas |
+| `spacing.ts` | Room given to a note, from its length |
 | `Queue.tsx` | Fixed-size ring buffer; does not check for overflow |
 | `pattern/` | Text notation for patterns: parser and note generator, no drawing. See `pattern/README.md` |
+| `PaintElements/glyphs.ts` | Outlines of the music symbols, from the font Bravura (OFL licence, in `public/`). `drawGlyph` in `DrawUtils.tsx` draws them |
 | `PaintElements/` | Drawable `Symbol`s: Note, Rest, Bar, Chord, Beam, BeamUnderBeam, Tie, NPlet, Staff |
 
 Unused leftovers: `*.js_`, `index.html`, `Ols`, `Slider.tsx`, `PaintElements/PaintElement.tsx`.

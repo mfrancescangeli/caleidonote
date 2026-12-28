@@ -5,8 +5,10 @@ import Symbol from './PaintElements/Symbol';
 import { generatePattern, Repetition } from './pattern/generatePattern';
 import { Random } from './pattern/sequence';
 import { Pattern } from './pattern/types';
+import { noteSpacing } from './spacing';
 
-const startX = 40;
+// clear of the clef
+const startX = 70;
 const repetitionGap = 20;
 const minChordDistance = 70;
 // between a sharp, flat or natural and the note before it: more than to its own note
@@ -110,7 +112,7 @@ export class PatternGenerator implements Generator
             creator.length(item.denominator, item.dots);
             if (item.kind === 'rest')
             {
-                symbols.push(...Array.from(creator.generateRest()));
+                symbols.push(...Array.from(creator.generateRest(noteSpacing(item.denominator, item.dots))));
                 return;
             }
 
@@ -119,7 +121,8 @@ export class PatternGenerator implements Generator
                 creator.startGroup();
                 beam = item.beam;
             }
-            const [note] = Array.from(creator.generateNote(item.degree, item.alt));
+            const [note] = Array.from(creator.generateNote(item.degree, item.alt,
+                noteSpacing(item.denominator, item.dots, item.tuplet)));
             symbols.push(note);
             // sharps and flats are always written, so only going back to a plain note needs a sign
             note.natural = item.alt === 0 && !!this.altInBar[item.degree] && !tieFrom;

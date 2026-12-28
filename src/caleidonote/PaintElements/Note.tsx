@@ -1,13 +1,25 @@
 import NotePaintContext from './NotePaintContext'
 import Symbol from './Symbol'
 import * as DrawUtils from './DrawUtils'
+import { GlyphName } from './glyphs'
 
-// Where each sign is drawn, and how far left it reaches, in staff spaces from the centre of the note
-const signs =
+// All of these are in staff spaces
+export const stemWidth = 0.12;
+const stemLength = 3.5;
+const ledgerWidth = 0.16;
+const ledgerExtension = 0.4;    // on each side of the note
+const signGap = 0.25;           // between a sharp, flat or natural and its note
+
+const signs: { [alt: number]: GlyphName } = { [-1]: 'accidentalFlat', 0: 'accidentalNatural', 1: 'accidentalSharp' };
+
+// y: the font's distance between the start of the flag and the end of the stem, downwards.
+// The flags after the second make the stem longer
+const flags: { [power: number]: { up: GlyphName, upY: number, down: GlyphName, downY: number, stem: number } } =
 {
-    flat: { x: -1.45, left: -1.55, draw: DrawUtils.drawFlat },
-    sharp: { x: -1.35, left: -1.85, draw: DrawUtils.drawSharp },
-    natural: { x: -1.15, left: -1.5, draw: DrawUtils.drawNatural },
+    [-3]: { up: 'flag8thUp', upY: -0.04, down: 'flag8thDown', downY: 0.13, stem: 0 },
+    [-4]: { up: 'flag16thUp', upY: -0.09, down: 'flag16thDown', downY: 0.13, stem: 0 },
+    [-5]: { up: 'flag32ndUp', upY: 0.38, down: 'flag32ndDown', downY: -0.45, stem: 0.75 },
+    [-6]: { up: 'flag64thUp', upY: 1.17, down: 'flag64thDown', downY: -1.24, stem: 1.5 },
 };
 
 class Note extends Symbol
@@ -33,7 +45,9 @@ class Note extends Symbol
         this.centerY = context.space * 3 - this.pitch * context.space/2;
         if ( this.power < 0 )
         {
-            this.setstemH( this.centerY > 0 ? -context.space*3.7 : context.space*3.7 );
+            const flag = flags[this.power];
+            const h = (stemLength + (flag ? flag.stem : 0)) * context.space;
+            this.setstemH( this.centerY > 0 ? -h : h );
         }
         else
         {
@@ -51,32 +65,39 @@ class Note extends Symbol
         }
     }
     
-    private sign = () =>
+    private head = (): GlyphName =>
     {
-        return this.alt === -1 ? signs.flat : this.alt === 1 ? signs.sharp : this.natural ? signs.natural : null;
+        return this.power >= 0 ? 'noteheadWhole' : this.power === -1 ? 'noteheadHalf' : 'noteheadBlack';
+    }
+    private headWidth = () => DrawUtils.glyphWidth(this.head());
+
+    private sign = (): GlyphName | null =>
+    {
+        return this.alt !== 0 || this.natural ? signs[this.alt] : null;
     }
 
-    // The short lines of notes outside the staff are wider than the note, and push the sign away
     private hasLedgerLines = () => this.pitch <= 0 || this.pitch >= 12;
-    private signShift = () => this.hasLedgerLines() ? -0.5 : 0;
+
+    // Half the width of the note with its ledger lines, which push the signs away
+    private halfWidth = () => this.headWidth()/2 + (this.hasLedgerLines() ? ledgerExtension : 0);
 
     // How far the sharp, flat or natural reaches to the left of the centre; null if there is none
     signLeft = (): number | null =>
     {
         const sign = this.sign();
-        return sign && (sign.left + this.signShift()) * this.context.space;
+        return sign && -(this.halfWidth() + signGap + DrawUtils.glyphWidth(sign)) * this.context.space;
     }
 
     // How far the note reaches to the right of the centre, with its dots but without its flag
     headRight = (): number =>
     {
-        const head = this.hasLedgerLines() ? 1.1 : 0.6;
-        return Math.max(head, this.dots > 0 ? 1.45 + 0.7 * (this.dots - 1) : 0) * this.context.space;
+        return Math.max(this.halfWidth(), this.headWidth()/2 + DrawUtils.dotsWidth(this.dots)) * this.context.space;
     }
 
     getstemX = (above :boolean) :number =>
     {
-        return above ? 0.6*this.context.space : -0.6*this.context.space;
+        const x = (this.headWidth()/2 - stemWidth/2) * this.context.space;
+        return above ? x : -x;
     };
     
     setstemH = (hstem :number) :void =>
@@ -99,106 +120,62 @@ class Note extends Symbol
     
     draw = (ctx: CanvasRenderingContext2D) =>
     {
-        //debug draw bounding box
-        //ctx.beginPath();
-        //ctx.lineWidth = 1;
-        //ctx.rect(this.bb.Left(), this.bb.Top(), 2, this.bb.h);
-        //ctx.stroke();
-        ctx.lineWidth = 1;
-        
-        let y = this.context.space * 3 - this.pitch * this.context.space/2;
-        
-        
-        //strokes under/above staff
-        if ( this.pitch <=0 )
-        {
-            for ( let pitchLine = 0; pitchLine >= this.pitch; pitchLine -= 2 )
-            {
-                let yLine = this.context.space * 3 - pitchLine * this.context.space/2;
-                ctx.beginPath();
-                ctx.moveTo(this.centerX-this.context.space*1.1, yLine);
-                ctx.lineTo(this.centerX+this.context.space*1.1, yLine);
-                ctx.stroke();
-            }
-        }
-        if ( this.pitch >= 12 )
-        {
-            for ( let pitchLine = 12; pitchLine <= this.pitch; pitchLine += 2 )
-            {
-                let yLine = this.context.space * 3 - pitchLine * this.context.space/2;
-                ctx.beginPath();
-                ctx.moveTo(this.centerX-this.context.space*1.1, yLine);
-                ctx.lineTo(this.centerX+this.context.space*1.1, yLine);
-                ctx.stroke();
-            }
-        }
-            
+        const space = this.context.space;
+        const x = this.centerX;
+        const y = this.centerY;
         ctx.save();
-        
-        //Draw stem
+
+        // ledger lines, below and above the staff
+        ctx.lineWidth = ledgerWidth * space;
+        const halfLedger = (this.headWidth()/2 + ledgerExtension) * space;
+        const ledgerLine = (pitch: number) =>
+        {
+            const yLine = space * 3 - pitch * space/2;
+            ctx.beginPath();
+            ctx.moveTo(x - halfLedger, yLine);
+            ctx.lineTo(x + halfLedger, yLine);
+            ctx.stroke();
+        };
+        for ( let pitch = 0; pitch >= this.pitch; pitch -= 2 )
+        {
+            ledgerLine(pitch);
+        }
+        for ( let pitch = 12; pitch <= this.pitch; pitch += 2 )
+        {
+            ledgerLine(pitch);
+        }
+
         if (this.stem)
         {
-            ctx.lineWidth = 1;
+            const up = this.stem.h < 0;
+            const yEnd = y + this.stem.h;
+            ctx.lineWidth = stemWidth * space;
             ctx.beginPath();
-            ctx.moveTo(this.centerX + this.stem.x, this.centerY + this.stem.y);
-            ctx.lineTo(this.centerX + this.stem.x, this.centerY + this.stem.y + this.stem.h);
+            // from the side of the note, not from its middle
+            ctx.moveTo(x + this.stem.x, y + (up ? -0.168 : 0.168) * space);
+            ctx.lineTo(x + this.stem.x, yEnd);
             ctx.stroke();
-            
-            //draw flags
-            if ( this.drawFlag && this.power < -2 )
+
+            const flag = flags[this.power];
+            if ( this.drawFlag && flag )
             {
-                let flags = -this.power -2;
-                
-                let xFlag = this.centerX + this.stem.x;
-                let yFlag = this.centerY + this.stem.y + this.stem.h;
-                let dirY = (this.stem.h > 0 ? -this.context.space : this.context.space);
-                
-                ctx.save();
-                ctx.translate(xFlag,yFlag);
-                ctx.scale(this.context.space,dirY);
-                    
-                for (let i = 0; i < flags; ++i)
-                {
-                    ctx.lineWidth = 0.1;
-                    ctx.beginPath()
-                    ctx.moveTo(0,0);
-                    ctx.bezierCurveTo(0.4,1.5, 1.1,0.8, 1,2.5);
-                    ctx.bezierCurveTo(1.2,1.5,  0.2,0.8, 0,1);
-                    ctx.closePath();
-                    ctx.stroke();
-                    ctx.fill();
-                    
-                    ctx.translate(0,0.7);                
-                }
-                ctx.restore();
+                const xFlag = x + this.stem.x - stemWidth/2 * space;
+                DrawUtils.drawGlyph(ctx, up ? flag.up : flag.down, xFlag, yEnd + (up ? flag.upY : flag.downY) * space, space);
             }
         }
-        
-        ctx.lineWidth = 0.1;
-        
-        ctx.translate(this.centerX, y);
-        ctx.scale(this.context.space, this.context.space);
-        
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 0.60, 0.32, -0.2, 0, Math.PI*2);
-        
-        if (this.power >= -1 )
-        {
-            ctx.ellipse(0, 0, 0.40, 0.29, -0.2, 0, Math.PI*2, true);
-        }
-        ctx.fill();
-        ctx.stroke();
-        
-        DrawUtils.drawDots(1.3, this.pitch, this.dots, ctx);
-        
-        // Draw sharp/flat/natural
+
+        const halfHead = this.headWidth()/2 * space;
+        DrawUtils.drawGlyph(ctx, this.head(), x - halfHead, y, space);
+        // the tip of a flag comes down to where the dots would be
+        const besideFlag = this.drawFlag && flags[this.power] && this.stem && this.stem.h < 0;
+        const xDots = x + halfHead + (besideFlag ? 0.8 * space : 0);
+        DrawUtils.drawDots(ctx, this.dots, xDots, y, this.pitch % 2 === 0, space);
+
         const sign = this.sign();
         if ( sign )
         {
-            ctx.translate(sign.x + this.signShift(), this.alt === -1 ? 0.2 : 0);
-            sign.draw(ctx);
+            DrawUtils.drawGlyph(ctx, sign, x + (this.signLeft() as number), y, space);
         }
-       
         ctx.restore();
     };
 };
