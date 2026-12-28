@@ -1,14 +1,14 @@
 {
   "files": {
     "main.css": "/caleidonote/static/css/main.0eb8ec32.chunk.css",
-    "main.js": "/caleidonote/static/js/main.c4a054c8.chunk.js",
-    "main.js.map": "/caleidonote/static/js/main.c4a054c8.chunk.js.map",
+    "main.js": "/caleidonote/static/js/main.965b0cfb.chunk.js",
+    "main.js.map": "/caleidonote/static/js/main.965b0cfb.chunk.js.map",
     "runtime-main.js": "/caleidonote/static/js/runtime-main.11e2310d.js",
     "runtime-main.js.map": "/caleidonote/static/js/runtime-main.11e2310d.js.map",
     "static/js/2.344f30fb.chunk.js": "/caleidonote/static/js/2.344f30fb.chunk.js",
     "static/js/2.344f30fb.chunk.js.map": "/caleidonote/static/js/2.344f30fb.chunk.js.map",
     "index.html": "/caleidonote/index.html",
-    "precache-manifest.b2f7d02c30bbd88d30600aeaea668611.js": "/caleidonote/precache-manifest.b2f7d02c30bbd88d30600aeaea668611.js",
+    "precache-manifest.f50de2f7a11e9fda226b2d1ea8e760c0.js": "/caleidonote/precache-manifest.f50de2f7a11e9fda226b2d1ea8e760c0.js",
     "service-worker.js": "/caleidonote/service-worker.js",
     "static/css/main.0eb8ec32.chunk.css.map": "/caleidonote/static/css/main.0eb8ec32.chunk.css.map",
     "static/js/2.344f30fb.chunk.js.LICENSE.txt": "/caleidonote/static/js/2.344f30fb.chunk.js.LICENSE.txt"
@@ -17,6 +17,6 @@
     "static/js/runtime-main.11e2310d.js",
     "static/js/2.344f30fb.chunk.js",
     "static/css/main.0eb8ec32.chunk.css",
-    "static/js/main.c4a054c8.chunk.js"
+    "static/js/main.965b0cfb.chunk.js"
   ]
 }
