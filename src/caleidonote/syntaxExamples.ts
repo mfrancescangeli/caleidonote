@@ -16,12 +16,24 @@ export const cheatsheet: Section[] =
             entry('notes', ['C', 'c'], 'middle C, and an octave higher'),
             entry('notes', ['C,', "c'"], 'further octaves down and up'),
             entry('notes', ['^F', '_B'], 'sharp, flat'),
-            entry('notes', ['C2', 'C/', 'C3/2'], 'twice as long, half as long, dotted'),
-            entry('notes', ['z', 'z2'], 'rest'),
             entry('notes', ['(3CDE'], 'triplet; any number from 2 to 9'),
             entry('notes', ['C-C'], 'tie'),
             entry('notes', ['CD EF'], 'a space breaks the beam'),
-            entry('setting', ['L: 1/16', 'L: 1/8'], 'length of a plain note'),
+        ]
+    },
+    {
+        // these names hold for the default L: 1/16
+        title: 'Lengths, unless you change L:',
+        entries: [
+            entry('notes', ['C'], 'semiquaver (1/16)'),
+            entry('notes', ['C2', 'C3'], 'quaver (1/8), dotted'),
+            entry('notes', ['C4', 'C6'], 'semiminim, or crotchet (1/4), dotted'),
+            entry('notes', ['C8', 'C12'], 'minim (1/2), dotted'),
+            entry('notes', ['C16'], 'semibreve (1/1)'),
+            entry('notes', ['C/'], 'half as long'),
+            entry('notes', ['z', 'z4', 'z8'], 'rests, with the same numbers'),
+            entry('setting', ['L: 1/4'], 'makes C a semiminim and C2 a minim'),
+            entry('setting', ['L: 1/8', 'L: 1/16'], 'makes C a quaver, a semiquaver'),
         ]
     },
     {

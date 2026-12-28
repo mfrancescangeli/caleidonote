@@ -16,6 +16,7 @@ The lick is always written as if in C major. Without settings it means exactly w
 | `C,` `c'` | an octave down, an octave up |
 | `^F` `_B` | sharp, flat; for that note only, applied after the mode |
 | `C2` `C/2` `C/` `C3/2` | length, multiplying `L:` |
+| `C4` `C8` `C16` | semiminim (1/4), minim (1/2), semibreve, with the default `L:` |
 | `L: 1/16` | the base length for the lines after it (1/16 if left out) |
 | `z` | rest |
 | `CD EF` | a space breaks the beam |
