@@ -1,10 +1,10 @@
 self.__precacheManifest = (self.__precacheManifest || []).concat([
   {
-    "revision": "9d1575c228f28e261241c2cd8cc4675b",
+    "revision": "a8df5255a240e3e2d9760d551df37450",
     "url": "/caleidonote/index.html"
   },
   {
-    "revision": "09068d3ee6ec96da8066",
+    "revision": "08863187f587bfb57ad4",
     "url": "/caleidonote/static/css/main.0eb8ec32.chunk.css"
   },
   {
@@ -16,8 +16,8 @@ self.__precacheManifest = (self.__precacheManifest || []).concat([
     "url": "/caleidonote/static/js/2.344f30fb.chunk.js.LICENSE.txt"
   },
   {
-    "revision": "09068d3ee6ec96da8066",
-    "url": "/caleidonote/static/js/main.2fcfc0c4.chunk.js"
+    "revision": "08863187f587bfb57ad4",
+    "url": "/caleidonote/static/js/main.a4ae0472.chunk.js"
   },
   {
     "revision": "0aa87e7f84876d4b0ef5",
