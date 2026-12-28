@@ -1,5 +1,6 @@
 import PatternGenerator from './PatternGenerator';
 import { parsePattern } from './pattern/parsePattern';
+import Bar from './PaintElements/Bar';
 import Beam from './PaintElements/Beam';
 import BeamUnderBeam from './PaintElements/BeamUnderBeam';
 import Chord from './PaintElements/Chord';
@@ -55,4 +56,41 @@ it('moves everything not yet fetched when the canvas is reset', () =>
     moved.applyOffset(-500);
     const expected = fetch(still, 30).map(s => s.centerX - 500);
     fetch(moved, 30).forEach((s, i) => expect(s.centerX).toBeCloseTo(expected[i]));
+});
+
+it('writes the number of a tuplet above its notes', () =>
+{
+    // low notes have stems up, high ones down
+    ['(3C2D2E2', '(3c2B2A2', "(3c'2b2a2", '(3C2c2C2'].forEach(text =>
+    {
+        const symbols = fetch(generator(text), 5);
+        const number = symbols.find(s => s instanceof NPlet);
+        const tops = symbols.filter(s => s instanceof Note).map(n => n.centerY + n.bb.top());
+        expect(number.centerY).toBeLessThan(Math.min(...tops) - 5);
+    });
+});
+
+it('does not repeat the sharp or flat of a tied note', () =>
+{
+    const alts = fetch(generator('_A4-_A4-_A4 _A4'), 6).filter(s => s instanceof Note).map(n => n.alt);
+    expect(alts).toEqual([-1, 0, 0, -1]);
+});
+
+it('draws bar lines, which break beams but not ties', () =>
+{
+    const symbols = fetch(generator('CD|EF-||F4 |]'), 13);
+    expect([Note, Bar, Beam, BeamUnderBeam, Tie].map(t => count(symbols, t))).toEqual([5, 3, 2, 2, 1]);
+});
+
+it('puts bar lines between the notes, clear of their sharps and flats', () =>
+{
+    const symbols = fetch(generator('C4 | _D4 || ^F4 |]'), 12);
+    const bars = symbols.filter(s => s instanceof Bar);
+    expect(bars.map(b => b.style)).toEqual(['|', '||', '|]', '|', '||', '|]']);
+    const notes = symbols.filter(s => s instanceof Note);
+    bars.slice(0, 5).forEach((bar, i) =>
+    {
+        expect(left(bar)).toBeGreaterThan(notes[i].centerX + 12);
+        expect(bar.centerX + bar.bb.right()).toBeLessThan(notes[i + 1].centerX - 25);
+    });
 });

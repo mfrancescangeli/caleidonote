@@ -26,7 +26,7 @@ describe('error suggestions', () =>
         ['transpose: chromatc\nC', 'Did you mean "chromatic"?'],
         ['mode dorian\nC', 'Did you mean "mode:"?'],
         ['CDE F#', 'Did you mean "^F"?'],
-        ['CD|EF', 'Bar lines are not supported'],
+        ['CD |: EF', 'the whole pattern repeats by itself'],
         ['"Dm7 CD', 'closing quote'],
         ['"dm7" C', 'Did you mean "Dm7"?'],
         ['"CM" C', 'Did you mean "Cmaj"?'],

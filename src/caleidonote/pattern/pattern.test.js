@@ -233,6 +233,8 @@ describe('errors', () =>
         ['C/0', 1, 1, 'cannot be written'],
         ['(3CD', 1, 5, '1 more note'],
         ['(3CzD', 1, 4, 'Rests inside'],
+        ['(3CD|E', 1, 5, 'inside a tuplet'],
+        ['||', 1, 3, 'no notes'],
         ['C-D', 1, 3, 'same note'],
         ['C-', 1, 3, 'same note'],
         ['"Hm" C', 1, 1, 'Unknown chord'],

@@ -32,6 +32,7 @@ function play(lick: LickItem[], step: Step): Repetition
                 items.push({ ...item, ...alter(scalePitch(tonic, mode, item.degree + move), item.alt) });
                 break;
             case 'rest':
+            case 'bar':
                 items.push(item);
                 break;
             case 'chord':

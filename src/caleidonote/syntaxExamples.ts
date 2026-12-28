@@ -19,6 +19,7 @@ export const cheatsheet: Section[] =
             entry('notes', ['(3CDE'], 'triplet; any number from 2 to 9'),
             entry('notes', ['C-C'], 'tie'),
             entry('notes', ['CD EF'], 'a space breaks the beam'),
+            entry('notes', ['|', '||', '|]'], 'bar line: single, double, final'),
         ]
     },
     {

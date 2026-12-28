@@ -5,6 +5,8 @@ import Note from './PaintElements/Note'
 import Rest from './PaintElements/Rest'
 import Chord, {ChordType} from './PaintElements/Chord'
 import Tie from './PaintElements/Tie'
+import Bar from './PaintElements/Bar'
+import { BarStyle } from './pattern/types'
 import NPlet from './PaintElements/NPlet'
 import Symbol from './PaintElements/Symbol'
 import * as Utils from './PaintElements/Utils'
@@ -151,6 +153,14 @@ export class NoteCreator
     createStaff = ()=>
     {
         return new Staff(this.context);
+    }
+
+    createBar = (style: BarStyle)=>
+    {
+        const bar = new Bar(style, this.cursor - this.context.space/2, this.context);
+        // leaves room for a sharp or flat
+        this.moveCursor(this.context.space * 2.5);
+        return bar;
     }
 
     createTie = (from: Note, to: Note)=>

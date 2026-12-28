@@ -30,11 +30,13 @@ export type NoteItem = Timed & Pitch &
     tied: boolean           // tied to the next note
 };
 export type RestItem = Timed & { kind: 'rest' };
+export type BarStyle = '|' | '||' | '|]';
+export type BarItem = { kind: 'bar', style: BarStyle };
 export type ChordItem = Pitch & { kind: 'chord', type: ChordType };
 export type AutoChordItem = { kind: 'autoChord' };
 
-export type LickItem = NoteItem | RestItem | ChordItem | AutoChordItem;
-export type PlayedItem = NoteItem | RestItem | ChordItem;
+export type LickItem = NoteItem | RestItem | BarItem | ChordItem | AutoChordItem;
+export type PlayedItem = NoteItem | RestItem | BarItem | ChordItem;
 
 export type Pattern =
 {

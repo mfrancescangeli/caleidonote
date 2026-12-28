@@ -21,11 +21,11 @@ class NPlet extends Symbol
         let yFunc: (i :number)=>number;
         if ( this.above )
         {
-            yFunc = (i :number): number =>{ return notes[i].bb.top(); }
+            yFunc = (i :number): number =>{ return notes[i].centerY + notes[i].bb.top(); }
         }
         else
         {
-            yFunc = (i :number): number =>{ return notes[i].bb.bottom(); }
+            yFunc = (i :number): number =>{ return notes[i].centerY + notes[i].bb.bottom(); }
         }
 
         var avgYLeft = Utils.average(0, halfNotes, yFunc);

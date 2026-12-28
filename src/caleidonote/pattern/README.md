@@ -22,11 +22,12 @@ The lick is always written as if in C major. Without settings it means exactly w
 | `CD EF` | a space breaks the beam |
 | `(3CDE` | tuplet of 3 notes (2 to 9) |
 | `C-C` | tie, to the same note |
+| `\|` `\|\|` `\|]` | bar line: single, double, final. Only drawn: lengths are not checked, and a sharp or flat still counts for its own note only |
 | `"Am7"` | chord; follows `key` and `transpose`, but not `mode` or `move` |
 | `"auto"` | chord built on the starting degree, from the current scale |
 | `% text` | comment |
 
-Not supported: bar lines, chords as stacked notes, repeats, rests inside tuplets.
+Not supported: chords as stacked notes, repeats, rests or bar lines inside tuplets.
 
 ## Settings
 

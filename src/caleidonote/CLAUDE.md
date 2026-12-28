@@ -50,7 +50,7 @@ fetches one more Symbol. Generators are lazy `function*`s, so infinite loops are
 | `Scroller.tsx` | Animation and canvas |
 | `Queue.tsx` | Fixed-size ring buffer; does not check for overflow |
 | `pattern/` | Text notation for patterns: parser and note generator, no drawing. See `pattern/README.md` |
-| `PaintElements/` | Drawable `Symbol`s: Note, Rest, Chord, Beam, BeamUnderBeam, Tie, NPlet, Staff |
+| `PaintElements/` | Drawable `Symbol`s: Note, Rest, Bar, Chord, Beam, BeamUnderBeam, Tie, NPlet, Staff |
 
 Unused leftovers: `*.js_`, `index.html`, `Ols`, `Slider.tsx`, `PaintElements/PaintElement.tsx`.
 

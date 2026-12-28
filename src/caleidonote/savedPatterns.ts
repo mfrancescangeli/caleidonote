@@ -8,6 +8,17 @@ export const examples: NamedPattern[] =
     { name: 'All modes from C', text: 'key: C\nmode: lydian ionian mixolydian dorian aeolian phrygian locrian\nCDEF GABc' },
     { name: 'Up and down the scale, round the fourths', text: 'key: fourths\nmove: 0..7 pingpong\n"auto" CDEG' },
     { name: 'ii-V-I in all keys', text: 'transpose: 0..11 shuffle\nkey: D G C & mode: dorian mixolydian ionian\n"auto" CDEG' },
+    {
+        name: 'A bit of everything',
+        text: [
+            '% ii-V-I with a bit of everything',
+            'transpose: -5..6 shuffle',
+            'L: 1/16',
+            '"Dm7" D2F2 A3c (3c2B2A2 z2^F2 |',
+            '"G7" G2B2 d2f2 _a4 g4- |',
+            '"Cmaj7" g4 e4 c8 ||',
+        ].join('\n')
+    },
 ];
 
 function isNamedPattern(value: any): value is NamedPattern

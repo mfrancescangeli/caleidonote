@@ -1,6 +1,6 @@
 import { chordTypes, majorScale, modes } from './music';
 import { closest, closestChord, didYouMean } from './suggest';
-import { AutoChordItem, ChordItem, Key, LickItem, Mode, NoteItem, Order, ParseResult, Setting, Tuplet } from './types';
+import { AutoChordItem, BarStyle, ChordItem, Key, LickItem, Mode, NoteItem, Order, ParseResult, Setting, Tuplet } from './types';
 
 const maxValues = 200;
 const letters = 'CDEFGAB';
@@ -85,6 +85,8 @@ function numberHint(text: string, names: string[]): string
     return range ? didYouMean(`${range[1]}..${range[2]}`) : valueHint(text, names);
 }
 
+const repeatError = '. Repeats are not needed: the whole pattern repeats by itself';
+
 // For a character that cannot be read as notes
 function lickHint(line: string, index: number): string
 {
@@ -104,9 +106,9 @@ function lickHint(line: string, index: number): string
     {
         return '. The chord needs a closing quote';
     }
-    if (found === '|')
+    if (found === ':')
     {
-        return '. Bar lines are not supported yet';
+        return repeatError;
     }
     return found === 'Z' ? didYouMean('z') : '';
 }
@@ -316,6 +318,15 @@ class LickParser
             else if ((m = match(/^"([^"]*)"/)))
             {
                 this.items.push(parseChord(m[1].trim(), column));
+            }
+            else if ((m = match(/^(\|\||\|\]|\|)/)))
+            {
+                if (this.tuplet)
+                {
+                    throw new PatternError('A bar line cannot be inside a tuplet', column);
+                }
+                this.beam++;
+                this.items.push({ kind: 'bar', style: m[1] as BarStyle });
             }
             else if ((m = match(/^\(([2-9])/)))
             {

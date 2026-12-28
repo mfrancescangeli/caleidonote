@@ -82,6 +82,13 @@ export class PatternGenerator implements Generator
                 return;
             }
 
+            if (item.kind === 'bar')
+            {
+                closeBeam();
+                symbols.push(creator.createBar(item.style));
+                return;
+            }
+
             // quarter notes and longer have no beam, and interrupt the current one
             const canBeam = item.denominator >= 8;
             if (!canBeam || (item.kind === 'note' && item.beam !== beam))
@@ -105,6 +112,8 @@ export class PatternGenerator implements Generator
             if (tieFrom)
             {
                 ties.push([tieFrom, note]);
+                // a tie carries the sharp or flat over, so it is not written again
+                note.alt = 0;
             }
             tieFrom = item.tied ? note : null;
             if (item.tuplet)
@@ -114,7 +123,11 @@ export class PatternGenerator implements Generator
             }
         });
         closeBeam();
-        creator.moveCursor(repetitionGap);
+        // a bar line at the end already separates the repetitions
+        if (items[items.length - 1].kind !== 'bar')
+        {
+            creator.moveCursor(repetitionGap);
+        }
 
         // these depend on the stems, so they come after all the beams
         ties.forEach(([from, to]) => symbols.push(creator.createTie(from, to)));
