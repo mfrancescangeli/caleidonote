@@ -14,6 +14,25 @@ export function drawFlat(ctx: CanvasRenderingContext2D)
     ctx.stroke();
 }
 
+export function drawNatural(ctx: CanvasRenderingContext2D)
+{
+    ctx.lineWidth = 0.15;
+    ctx.beginPath();
+    ctx.moveTo(-0.25,-1.2);
+    ctx.lineTo(-0.25,+0.5);
+    ctx.moveTo(+0.25,-0.5);
+    ctx.lineTo(+0.25,+1.2);
+    ctx.stroke();
+
+    ctx.lineWidth = 0.2;
+    ctx.beginPath();
+    ctx.moveTo(-0.25,-0.3);
+    ctx.lineTo(+0.25,-0.45);
+    ctx.moveTo(-0.25,+0.45);
+    ctx.lineTo(+0.25,+0.3);
+    ctx.stroke();
+}
+
 export function drawSharp(ctx: CanvasRenderingContext2D)
 {
     //sharp

@@ -94,3 +94,35 @@ it('puts bar lines between the notes, clear of their sharps and flats', () =>
         expect(bar.centerX + bar.bb.right()).toBeLessThan(notes[i + 1].centerX - 25);
     });
 });
+
+describe('natural signs', () =>
+{
+    const naturals = (text, notes) => fetch(generator(text), 40)
+        .filter(s => s instanceof Note).slice(0, notes).map(n => n.natural);
+
+    it('cancel a sharp or flat, once', () =>
+    {
+        expect(naturals('_A4 A4 A4 ^F4 F4', 5)).toEqual([false, true, false, false, true]);
+    });
+
+    it('are for the same octave only', () =>
+    {
+        expect(naturals('^F4 f4 G4', 3)).toEqual([false, false, false]);
+    });
+
+    it('are not needed after a bar line', () =>
+    {
+        expect(naturals('^F4 | F4 ^F4 F4 |', 4)).toEqual([false, false, false, true]);
+    });
+
+    it('take into account a flat tied over from the bar before', () =>
+    {
+        expect(naturals('_A4- | _A4 A4 |', 3)).toEqual([false, false, true]);
+    });
+
+    it('carry on into the next repetition only if a bar does', () =>
+    {
+        expect(naturals('mode: minor major\nE4 | C4 E4', 4)).toEqual([false, false, false, true]);
+        expect(naturals('mode: minor major\nC4 E4', 4)).toEqual([false, false, false, false]);
+    });
+});

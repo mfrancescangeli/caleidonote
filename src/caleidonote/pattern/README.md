@@ -22,7 +22,7 @@ The lick is always written as if in C major. Without settings it means exactly w
 | `CD EF` | a space breaks the beam |
 | `(3CDE` | tuplet of 3 notes (2 to 9) |
 | `C-C` | tie, to the same note |
-| `\|` `\|\|` `\|]` | bar line: single, double, final. Only drawn: lengths are not checked, and a sharp or flat still counts for its own note only |
+| `\|` `\|\|` `\|]` | bar line: single, double, final. Only drawn: lengths are not checked |
 | `"Am7"` | chord; follows `key` and `transpose`, but not `mode` or `move` |
 | `"auto"` | chord built on the starting degree, from the current scale |
 | `% text` | comment |
@@ -51,6 +51,9 @@ line change together, and the shorter one repeats to match the longer:
     "auto" CDEG
 
 ## Spelling
+
+A sharp or flat counts for its own note only. A natural sign is drawn by itself when the same note
+was sharp or flat earlier in the bar, or in the repetition if the lick has no bar lines.
 
 A key you name keeps its name, unless its scale would need double sharps or flats, which cannot
 be drawn. Otherwise the name with the fewest accidentals wins.

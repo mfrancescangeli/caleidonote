@@ -18,6 +18,8 @@ export class PatternGenerator implements Generator
     private repetitions: globalThis.Generator<Repetition>;
     private pending: Symbol[] = [];
     private nextChordX = 0;
+    // the last sharp or flat of each degree in the current bar
+    private altInBar: { [degree: number]: number } = {};
 
     constructor(pattern: Pattern, random?: Random)
     {
@@ -55,6 +57,12 @@ export class PatternGenerator implements Generator
         let tieFrom: Note | null = null;
         const ties: [Note, Note][] = [];
 
+        // without bar lines, each repetition is read on its own
+        if (!items.some(item => item.kind === 'bar'))
+        {
+            this.altInBar = {};
+        }
+
         let beam: number | null = null;
         const closeBeam = () =>
         {
@@ -85,6 +93,7 @@ export class PatternGenerator implements Generator
             if (item.kind === 'bar')
             {
                 closeBeam();
+                this.altInBar = {};
                 symbols.push(creator.createBar(item.style));
                 return;
             }
@@ -109,6 +118,9 @@ export class PatternGenerator implements Generator
             }
             const [note] = Array.from(creator.generateNote(item.degree, item.alt));
             symbols.push(note);
+            // sharps and flats are always written, so only going back to a plain note needs a sign
+            note.natural = item.alt === 0 && !!this.altInBar[item.degree] && !tieFrom;
+            this.altInBar[item.degree] = item.alt;
             if (tieFrom)
             {
                 ties.push([tieFrom, note]);

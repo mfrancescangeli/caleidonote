@@ -6,6 +6,7 @@ class Note extends Symbol
 {
     pitch :number;
     alt :number;
+    natural = false;
     centerY :number;
     power :number;
     drawFlag = true;
@@ -159,7 +160,7 @@ class Note extends Symbol
         
         DrawUtils.drawDots(1.3, this.pitch, this.dots, ctx);
         
-        // Draw sharp/flat
+        // Draw sharp/flat/natural
         if ( this.alt === -1 )
         {
             ctx.translate(-1.8,0.2);
@@ -169,6 +170,11 @@ class Note extends Symbol
         {
             ctx.translate(-1.8,0);
             DrawUtils.drawSharp(ctx);
+        }
+        else if ( this.natural )
+        {
+            ctx.translate(-1.8,0);
+            DrawUtils.drawNatural(ctx);
         }
        
         ctx.restore();
