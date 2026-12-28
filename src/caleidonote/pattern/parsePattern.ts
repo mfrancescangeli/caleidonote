@@ -1,0 +1,407 @@
+import { chordTypes, majorScale, modes } from './music';
+import { AutoChordItem, ChordItem, Key, LickItem, Mode, NoteItem, Order, ParseResult, Setting, Tuplet } from './types';
+
+const maxValues = 200;
+const letters = 'CDEFGAB';
+const orders: Order[] = ['pingpong', 'shuffle', 'random'];
+const settingNames = ['key', 'mode', 'move', 'transpose'];
+
+const chromaticTones = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+const toneSets: { [name: string]: number[] } =
+{
+    chromatic: chromaticTones,
+    fourths: chromaticTones.map(i => (i * 5) % 12),
+    fifths: chromaticTones.map(i => (i * 7) % 12),
+};
+const keyNames = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+
+type Token = { text: string, column: number };
+
+class PatternError extends Error
+{
+    column: number;
+    constructor(message: string, column: number)
+    {
+        super(message);
+        this.column = column;
+    }
+}
+
+function parseAlt(text: string): number
+{
+    let alt = 0;
+    for (const c of text)
+    {
+        alt += (c === '#' || c === '^') ? 1 : -1;
+    }
+    return alt;
+}
+
+// , is an octave down and ' an octave up
+function parseOctave(text: string): number
+{
+    let octave = 0;
+    for (const c of text)
+    {
+        octave += c === "'" ? 1 : -1;
+    }
+    return octave;
+}
+
+function parseKey(text: string, fixedSpelling: boolean): Key | null
+{
+    const m = /^([A-G])([#b]?)([,']*)$/.exec(text);
+    return m && { degree: letters.indexOf(m[1]) + 7 * parseOctave(m[3]), alt: parseAlt(m[2]), fixedSpelling };
+}
+
+function parseMode({ text, column }: Token): Mode
+{
+    const name = text.toLowerCase();
+    if (modes.hasOwnProperty(name))
+    {
+        return { name, scale: modes[name] };
+    }
+    if (text[0] !== '[')
+    {
+        throw new PatternError(`Unknown mode "${text}"`, column);
+    }
+
+    const degrees = text.replace(/[[\]]/g, ' ').trim().split(/\s+/);
+    if (degrees.length !== 7)
+    {
+        throw new PatternError('A custom mode needs exactly seven degrees', column);
+    }
+    const scale = degrees.map((degree, i) =>
+    {
+        const m = /^(b{0,2}|#{0,2})([1-7])$/.exec(degree);
+        if (!m || Number(m[2]) !== i + 1)
+        {
+            throw new PatternError('A custom mode needs the degrees 1 to 7 in order, like [1 2 b3 4 5 6 b7]', column);
+        }
+        return majorScale[i] + parseAlt(m[1]);
+    });
+    if (scale[0] !== 0)
+    {
+        throw new PatternError('The first degree of a mode cannot be altered', column);
+    }
+    return { name: text, scale };
+}
+
+function parseNumbers(tokens: Token[]): number[]
+{
+    const values: number[] = [];
+    for (let i = 0; i < tokens.length; ++i)
+    {
+        const { text, column } = tokens[i];
+        const range = /^(-?\d+)\.\.(-?\d+)$/.exec(text);
+        if (range)
+        {
+            const from = Number(range[1]);
+            const to = Number(range[2]);
+            let by = 1;
+            if (i + 1 < tokens.length && tokens[i + 1].text === 'by')
+            {
+                const amount = tokens[i + 2];
+                if (!amount || !/^\d+$/.test(amount.text) || Number(amount.text) === 0)
+                {
+                    throw new PatternError('"by" needs a number above 0', tokens[i + 1].column);
+                }
+                by = Number(amount.text);
+                i += 2;
+            }
+            const count = Math.floor(Math.abs(to - from) / by) + 1;
+            if (count > maxValues)
+            {
+                throw new PatternError(`This range has more than ${maxValues} values`, column);
+            }
+            for (let n = 0; n < count; ++n)
+            {
+                values.push(from + n * by * (to < from ? -1 : 1));
+            }
+        }
+        else if (/^-?\d+$/.test(text))
+        {
+            values.push(Number(text));
+        }
+        else
+        {
+            throw new PatternError(`Expected a number or a range like 0..7, found "${text}"`, column);
+        }
+    }
+    return values;
+}
+
+function parseSetting(text: string, column: number): Setting
+{
+    const m = /^\s*([A-Za-z]+)\s*:/.exec(text);
+    if (!m)
+    {
+        throw new PatternError('Expected a setting, like "mode: dorian"', column);
+    }
+    const name = m[1].toLowerCase();
+    if (!settingNames.includes(name))
+    {
+        throw new PatternError(`Unknown setting "${m[1]}"`, column);
+    }
+
+    const tokens: Token[] = [];
+    const tokenizer = /\[[^\]]*\]|\S+/g;
+    tokenizer.lastIndex = m[0].length;
+    for (let t = tokenizer.exec(text); t; t = tokenizer.exec(text))
+    {
+        tokens.push({ text: t[0], column: column + t.index });
+    }
+
+    let order: Order = 'forward';
+    const lastWord = tokens.length > 0 ? tokens[tokens.length - 1].text : '';
+    const found = orders.find(o => o === lastWord);
+    if (found)
+    {
+        order = found;
+        tokens.pop();
+    }
+    if (tokens.length === 0)
+    {
+        throw new PatternError(`"${name}" has no values`, column);
+    }
+
+    const only = tokens.length === 1 ? tokens[0].text : '';
+    const toneSet = toneSets.hasOwnProperty(only) ? toneSets[only] : null;
+    switch (name)
+    {
+        case 'key':
+            if (toneSet)
+            {
+                return { name, order, values: toneSet.map(tone => parseKey(keyNames[tone], false) as Key) };
+            }
+            return { name, order, values: tokens.map(token =>
+            {
+                const key = parseKey(token.text, true);
+                if (!key)
+                {
+                    throw new PatternError(`Unknown key "${token.text}"`, token.column);
+                }
+                return key;
+            })};
+        case 'mode':
+            return { name, order, values: tokens.map(parseMode) };
+        case 'move':
+            return { name, order, values: parseNumbers(tokens) };
+        default:
+            return { name: 'transpose', order, values: toneSet || parseNumbers(tokens) };
+    }
+}
+
+const isPowerOfTwo = (n: number) => n > 0 && Math.log2(n) % 1 === 0;
+
+// Written lengths are 1/2^n, optionally with one dot (3/2^n) or two (7/2^n)
+function toLength(numerator: number, denominator: number, column: number): { denominator: number, dots: number }
+{
+    while (numerator > 0 && numerator % 2 === 0 && denominator % 2 === 0)
+    {
+        numerator /= 2;
+        denominator /= 2;
+    }
+    const dots = [1, 3, 7].indexOf(numerator);
+    const base = denominator / Math.pow(2, dots);
+    if (dots < 0 || !isPowerOfTwo(denominator) || base < 1 || base > 64)
+    {
+        throw new PatternError(`A length of ${numerator}/${denominator} cannot be written as one note`, column);
+    }
+    return { denominator: base, dots };
+}
+
+function parseChord(text: string, column: number): ChordItem | AutoChordItem
+{
+    if (text === 'auto')
+    {
+        return { kind: 'autoChord' };
+    }
+    const m = /^([A-G])([#b]?)(.*)$/.exec(text);
+    if (!m || !chordTypes.hasOwnProperty(m[3]))
+    {
+        throw new PatternError(`Unknown chord "${text}"`, column);
+    }
+    return { kind: 'chord', degree: letters.indexOf(m[1]), alt: parseAlt(m[2]), type: chordTypes[m[3]] };
+}
+
+// Reads the notes. It is fed one line at a time, since a lick can take several lines.
+class LickParser
+{
+    items: LickItem[] = [];
+    baseDenominator = 16;
+
+    private beam = 0;
+    private tuplets = 0;
+    private tuplet: Tuplet | null = null;
+    private missing = 0;
+    private tiedNote: NoteItem | null = null;
+
+    parseLine = (line: string) =>
+    {
+        this.beam++;
+        let i = 0;
+        const match = (regex: RegExp) =>
+        {
+            const m = regex.exec(line.slice(i));
+            i += m ? m[0].length : 0;
+            return m;
+        };
+
+        while (i < line.length)
+        {
+            const column = i + 1;
+            let m: RegExpExecArray | null;
+            if (match(/^\s+/))
+            {
+                this.beam++;
+            }
+            else if ((m = match(/^"([^"]*)"/)))
+            {
+                this.items.push(parseChord(m[1].trim(), column));
+            }
+            else if ((m = match(/^\(([2-9])/)))
+            {
+                this.startTuplet(Number(m[1]), column);
+            }
+            else if ((m = match(/^(\^{1,2}|_{1,2})?([A-Ga-g])([,']*)(\d*)(\/*)(\d*)(-?)/)))
+            {
+                const upper = m[2].toUpperCase();
+                const octave = parseOctave(m[3]) + (m[2] === upper ? 0 : 1);
+                this.addNote({
+                    kind: 'note',
+                    degree: letters.indexOf(upper) + 7 * octave,
+                    alt: parseAlt(m[1] || ''),
+                    ...this.length(m[4], m[5], m[6], column),
+                    beam: this.beam,
+                    tuplet: this.tuplet,
+                    tied: m[7] === '-'
+                }, column);
+            }
+            else if ((m = match(/^z(\d*)(\/*)(\d*)/)))
+            {
+                if (this.tuplet)
+                {
+                    throw new PatternError('Rests inside a tuplet are not supported yet', column);
+                }
+                this.checkTie(null, column);
+                this.items.push({ kind: 'rest', ...this.length(m[1], m[2], m[3], column) });
+            }
+            else
+            {
+                throw new PatternError(`Unexpected "${line[i]}"`, column);
+            }
+        }
+    }
+
+    finish = (column: number) =>
+    {
+        if (this.tuplet)
+        {
+            throw new PatternError(`The tuplet needs ${this.missing} more note(s)`, column);
+        }
+        this.checkTie(null, column);
+        if (!this.items.some(item => item.kind === 'note' || item.kind === 'rest'))
+        {
+            throw new PatternError('There are no notes to play', column);
+        }
+    }
+
+    private startTuplet = (size: number, column: number) =>
+    {
+        if (this.tuplet)
+        {
+            throw new PatternError('A tuplet cannot start inside another one', column);
+        }
+        this.tuplet = { id: ++this.tuplets, size };
+        this.missing = size;
+    }
+
+    private addNote = (note: NoteItem, column: number) =>
+    {
+        this.checkTie(note, column);
+        this.tiedNote = note.tied ? note : null;
+        this.items.push(note);
+        if (this.tuplet && --this.missing === 0)
+        {
+            this.tuplet = null;
+        }
+    }
+
+    private checkTie = (next: NoteItem | null, column: number) =>
+    {
+        const tied = this.tiedNote;
+        if (tied && !(next && next.degree === tied.degree && next.alt === tied.alt))
+        {
+            throw new PatternError('A tie must lead to the same note', column);
+        }
+    }
+
+    // 3, /, /4, 3/2 and // (a quarter) all multiply the length given by L:
+    private length = (times: string, slashes: string, divisor: string, column: number) =>
+    {
+        if (divisor && slashes.length !== 1)
+        {
+            throw new PatternError('Expected a length like 2, /2 or 3/2', column);
+        }
+        const by = divisor ? Number(divisor) : Math.pow(2, slashes.length);
+        return toLength(times ? Number(times) : 1, this.baseDenominator * by, column);
+    }
+}
+
+export function parsePattern(text: string): ParseResult
+{
+    // % starts a comment, as in ABC
+    const lines = text.split(/\r?\n/).map(line => line.replace(/%.*$/, ''));
+    const groups: Setting[][] = [];
+    const lick = new LickParser();
+    let row = 0;
+    try
+    {
+        for (row = 0; row < lines.length; ++row)
+        {
+            const line = lines[row];
+            const setting = /^\s*([A-Za-z]+)\s*:/.exec(line);
+            if (setting && setting[1] === 'L')
+            {
+                const m = /^\s*L\s*:\s*1\/(\d+)\s*$/.exec(line);
+                if (!m || !isPowerOfTwo(Number(m[1])) || Number(m[1]) > 64)
+                {
+                    throw new PatternError('Expected a length from 1/1 to 1/64, like "L: 1/16"', 1);
+                }
+                lick.baseDenominator = Number(m[1]);
+            }
+            else if (setting)
+            {
+                let column = 1;
+                const group: Setting[] = [];
+                groups.push(group);
+                for (const part of line.split('&'))
+                {
+                    const parsed = parseSetting(part, column);
+                    if (groups.some(g => g.some(s => s.name === parsed.name)))
+                    {
+                        throw new PatternError(`"${parsed.name}" is set twice`, column);
+                    }
+                    group.push(parsed);
+                    column += part.length + 1;
+                }
+            }
+            else if (line.trim())
+            {
+                lick.parseLine(line);
+            }
+        }
+        row = lines.length - 1;
+        lick.finish(lines[row].length + 1);
+        return { ok: true, pattern: { groups, lick: lick.items } };
+    }
+    catch (e)
+    {
+        if (e instanceof PatternError)
+        {
+            return { ok: false, error: { message: e.message, line: row + 1, column: e.column } };
+        }
+        throw e;
+    }
+}

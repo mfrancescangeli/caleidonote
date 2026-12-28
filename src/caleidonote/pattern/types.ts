@@ -1,0 +1,48 @@
+import { ChordType } from '../PaintElements/Chord';
+
+// Degrees are diatonic steps (C=0 ... B=6, +7 per octave), alt is in semitones.
+export type Pitch = { degree: number, alt: number };
+
+// fixedSpelling: the user named this key, so C# should not silently become Db
+export type Key = Pitch & { fixedSpelling: boolean };
+
+// scale: semitones above the tonic, always seven of them
+export type Mode = { name: string, scale: number[] };
+
+export type Order = 'forward' | 'pingpong' | 'shuffle' | 'random';
+
+export type Setting =
+    { name: 'key', values: Key[], order: Order }
+    | { name: 'mode', values: Mode[], order: Order }
+    | { name: 'move', values: number[], order: Order }
+    | { name: 'transpose', values: number[], order: Order };
+
+export type Tuplet = { id: number, size: number };
+
+// denominator and dots are what NoteCreator.length() expects
+type Timed = { denominator: number, dots: number };
+
+export type NoteItem = Timed & Pitch &
+{
+    kind: 'note',
+    beam: number,           // notes with the same number share a beam
+    tuplet: Tuplet | null,
+    tied: boolean           // tied to the next note
+};
+export type RestItem = Timed & { kind: 'rest' };
+export type ChordItem = Pitch & { kind: 'chord', type: ChordType };
+export type AutoChordItem = { kind: 'autoChord' };
+
+export type LickItem = NoteItem | RestItem | ChordItem | AutoChordItem;
+export type PlayedItem = NoteItem | RestItem | ChordItem;
+
+export type Pattern =
+{
+    // outermost (slowest) first; settings in the same group change together
+    groups: Setting[][],
+    lick: LickItem[]
+};
+
+// line and column start from 1
+export type ParseError = { message: string, line: number, column: number };
+export type ParseResult = { ok: true, pattern: Pattern } | { ok: false, error: ParseError };

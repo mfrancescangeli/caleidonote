@@ -1,0 +1,63 @@
+# Pattern notation
+
+A pattern is a lick plus settings that reshape it on every repetition.
+
+    key: fourths
+    move: 0..7 pingpong
+    "auto" CDEG
+
+The lick is always written as if in C major. Without settings it means exactly what it says.
+
+## Lick (a subset of ABC)
+
+| Write | Meaning |
+|---|---|
+| `C D E`, `c d e` | notes from middle C, and an octave higher |
+| `C,` `c'` | an octave down, an octave up |
+| `^F` `_B` | sharp, flat; for that note only, applied after the mode |
+| `C2` `C/2` `C/` `C3/2` | length, multiplying `L:` |
+| `L: 1/16` | the base length for the lines after it (1/16 if left out) |
+| `z` | rest |
+| `CD EF` | a space breaks the beam |
+| `(3CDE` | tuplet of 3 notes (2 to 9) |
+| `C-C` | tie, to the same note |
+| `"Am7"` | chord; follows `key` and `transpose`, but not `mode` or `move` |
+| `"auto"` | chord built on the starting degree, from the current scale |
+| `% text` | comment |
+
+Not supported: bar lines, chords as stacked notes, repeats, rests inside tuplets.
+
+## Settings
+
+| Setting | Changes | Values |
+|---|---|---|
+| `key:` | the tonic | `C F# Bb`, with `,` or `'` for octaves; `chromatic` `fourths` `fifths` |
+| `mode:` | the scale, on the same tonic | `lydian` `ionian`/`major` `mixolydian` `dorian` `aeolian`/`minor` `phrygian` `locrian` `harmonicminor` `melodicminor`, or `[1 2 b3 4 5 6 b7]` |
+| `move:` | the starting degree, staying in the scale | numbers; 1 is one scale step up |
+| `transpose:` | everything, in semitones | numbers, or `chromatic` `fourths` `fifths` |
+
+Numbers can be ranges: `0..7`, `7..0`, `0..12 by 2`.
+
+End the list with an order: `pingpong` (there and back), `shuffle` (each once, then reshuffle)
+or `random`. Without one, values play as written and repeat.
+
+Lines work like nested loops: the last setting changes fastest. Settings joined with `&` on one
+line change together, and the shorter one repeats to match the longer:
+
+    transpose: 0..11 shuffle
+    key: D G C & mode: dorian mixolydian ionian
+    "auto" CDEG
+
+## Spelling
+
+A key you name keeps its name, unless its scale would need double sharps or flats, which cannot
+be drawn. Otherwise the name with the fewest accidentals wins.
+
+## Code
+
+`parsePattern(text)` returns a `Pattern`, or an error with its line and column.
+`generatePattern(pattern, random?)` is an endless generator of repetitions, with final pitches
+that go straight into `NoteCreator` with its own transpose left at 0.
+
+To add an order, extend `Order` (`types.ts`), `Cycler` (`sequence.ts`) and `orders`
+(`parsePattern.ts`). Named scales are in `music.ts`.

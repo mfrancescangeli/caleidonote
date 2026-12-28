@@ -1,0 +1,41 @@
+.stoca
+{
+    position: relative;
+    left: 400;
+    width : 200;
+    background-color: black;
+}
+
+.parentDiv
+{
+    overflow: hidden;
+    margin-bottom: 16px;
+    border: 1px solid black;
+}
+.scrollingDiv
+{
+    position: relative;
+    background-color: #fffff0;
+}
+
+.pattern
+{
+    max-width: 600px;
+}
+.pattern textarea
+{
+    font-family: monospace;
+}
+
+.library
+{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    max-width: 600px;
+}
+.library .libraryField
+{
+    flex: 1 1 180px;
+    margin-right: 12px;
+}

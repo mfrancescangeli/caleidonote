@@ -1,0 +1,84 @@
+# Caleidonote
+
+A React/TypeScript canvas app that shows an endless, right-to-left scrolling score. A small lick
+is repeated over and over, transposed to different keys, for practice. The lick and how it moves are
+typed as text; see `pattern/README.md` for the notation. There is no audio.
+
+## Running
+
+It is a Create React App project (react-scripts 3.4, React 16, TypeScript 3.9, Material UI 3).
+It started as a page of the `homepage` site. Run from the repo root:
+
+- `npm start` runs it locally
+- `npm test` tests the notation, note layout and saved patterns; scrolling and drawing have none
+- `npx tsc --noEmit -p .` type-checks
+- `npm run deploy` publishes to GitHub Pages
+
+Checked on Node 11.12. react-scripts 3 uses webpack 4, which fails on Node 17+ unless
+`NODE_OPTIONS=--openssl-legacy-provider` is set.
+
+## Data flow
+
+    pattern/ (text -> notes)          parsePattern, then generatePattern: endless repetitions
+          |
+    PatternGenerator -> NoteCreator   lays out one repetition at a time as Symbols, left to right
+          |
+       Fetcher                        small buffer between generator and painter
+          |
+      PainterNote                     queue of on-screen Symbols; draws new, drops old
+          |
+       Scroller                       canvas, requestAnimationFrame loop, zoom, resize
+
+Data is pulled: when Scroller has blank space on the right it calls `painter.paint()`, which
+fetches one more Symbol. Generators are lazy `function*`s, so infinite loops are fine.
+
+## Files
+
+| File | Role |
+|---|---|
+| `App.tsx` | Pattern box, sliders and state; builds a new painter for every valid pattern |
+| `PatternLibrary.tsx` | Load, save and delete controls under the pattern box |
+| `savedPatterns.ts` | Built-in examples (the first is the default) and saved patterns, in `localStorage` |
+| `Generator.tsx` | `Generator` interface, which feeds Symbols to the painter |
+| `PatternGenerator.tsx` | Implements it for a parsed pattern: beams, ties, tuplets, spacing |
+| `NoteCreator.tsx` | Music-to-Symbol builder: length, transpose, groups, ties, tuplets, chords, rests |
+| `NoteGroup.tsx` | Collects notes between start/end for beams, ties and tuplets |
+| `Fetcher.tsx` | Look-ahead buffer between generator and painter |
+| `Painter.tsx`, `PainterNote.tsx` | Painter interface and its implementation |
+| `Scroller.tsx` | Animation and canvas |
+| `Queue.tsx` | Fixed-size ring buffer; does not check for overflow |
+| `pattern/` | Text notation for patterns: parser and note generator, no drawing. See `pattern/README.md` |
+| `PaintElements/` | Drawable `Symbol`s: Note, Rest, Chord, Beam, BeamUnderBeam, Tie, NPlet, Staff |
+
+Unused leftovers: `*.js_`, `index.html`, `Ols`, `Slider.tsx`, `PaintElements/PaintElement.tsx`.
+
+## Conventions
+
+- **Pitch** is a diatonic degree (C=0 ... B=6, +7 per octave) plus `alt` (-1 flat, +1 sharp).
+  `transpose` is in semitones. `NoteCreator.deg()` applies it and picks the spelling from
+  `transposePreferredNote`. Pitch 0 is middle C on a treble staff (no clef is drawn).
+- **Duration** is `power`, a power of two: 0 whole, -2 quarter, -4 sixteenth. Use `nc.length(16)`.
+- **Coordinates**: `context.space` (10) is the gap between staff lines. y=0 is the middle line.
+  `centerX`/`centerY` are absolute; `bb` is relative to them.
+- **Canvas reset**: the canvas slides left by CSS, then after about one screen width `reset()`
+  shifts every Symbol and redraws. Anything that stores an x position must be shifted in
+  `applyOffset`, including the NoteCreator cursor and the Fetcher buffer.
+- **Beams** change their notes' stems when constructed, so notes must not be drawn before their
+  beam exists. PatternGenerator guarantees it by laying out whole repetitions. `linkedToPrevious`
+  is the Fetcher's older way of doing the same; PatternGenerator does not need it.
+- **Order**: Symbols must reach the painter sorted by left edge, or they appear late on screen.
+- NoteCreator's `generate*` and `end*` methods are generators: call them with `yield*`.
+  A plain call silently does nothing.
+
+## Known problems
+
+1. Only single sharps and flats are drawn; the notation respells anything beyond that.
+2. `NoteGroup` drops its earlier notes when a quarter note or longer interrupts it, leaving them
+   without beam or flag. PatternGenerator closes the group first to avoid this.
+
+## Extending
+
+- **New notation**: see the end of `pattern/README.md`.
+- **New drawable**: subclass `Symbol`, set `centerX`, `centerY` and `bb`, implement `draw`,
+  then yield it from NoteCreator.
+- **Changing pattern live**: pass Scroller a new painter; it restarts from the beginning.

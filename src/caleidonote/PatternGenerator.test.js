@@ -1,0 +1,58 @@
+import PatternGenerator from './PatternGenerator';
+import { parsePattern } from './pattern/parsePattern';
+import Beam from './PaintElements/Beam';
+import BeamUnderBeam from './PaintElements/BeamUnderBeam';
+import Chord from './PaintElements/Chord';
+import NPlet from './PaintElements/NPlet';
+import Note from './PaintElements/Note';
+import Rest from './PaintElements/Rest';
+import Tie from './PaintElements/Tie';
+
+const generator = text => new PatternGenerator(parsePattern(text).pattern, () => 0);
+const fetch = (g, count) => Array.from({ length: count }, () => g.fetchSymbol().s);
+const count = (symbols, type) => symbols.filter(s => s.constructor === type).length;
+const left = s => s.centerX + s.bb.left();
+
+it('draws notes, chord and beams of a lick', () =>
+{
+    const symbols = fetch(generator('"C" CDEG'), 7);
+    expect([Chord, Note, Beam, BeamUnderBeam].map(t => count(symbols, t))).toEqual([1, 4, 1, 1]);
+});
+
+it('goes from left to right, across repetitions too', () =>
+{
+    const symbols = fetch(generator('key: C D E\n"auto" (3CDE F2-F2 z4 "G7" GA B4 c/d3/'), 200);
+    symbols.slice(1).forEach((s, i) => expect(left(s)).toBeGreaterThanOrEqual(left(symbols[i])));
+});
+
+it('beams only short notes, and gives single ones a flag', () =>
+{
+    const symbols = fetch(generator('CDE4F'), 6);
+    expect([Note, Beam, BeamUnderBeam].map(t => count(symbols, t))).toEqual([4, 1, 1]);
+    const notes = symbols.filter(s => s instanceof Note);
+    expect(notes.map(n => n.drawFlag)).toEqual([false, false, true, true]);
+});
+
+it('draws rests, ties between neighbours and tuplet numbers', () =>
+{
+    const symbols = fetch(generator('C4-C4-C4 z4 (3D4E4F4'), 10);
+    expect([Note, Rest, Tie, NPlet].map(t => count(symbols, t))).toEqual([6, 1, 2, 1]);
+});
+
+it('keeps chord names apart', () =>
+{
+    const chords = fetch(generator('move: 0..6\n"auto" C4'), 20).filter(s => s instanceof Chord);
+    chords.slice(1).forEach((c, i) => expect(c.centerX - chords[i].centerX).toBeGreaterThanOrEqual(70));
+});
+
+it('moves everything not yet fetched when the canvas is reset', () =>
+{
+    const text = 'move: 0..6\n"auto" CDEG';
+    const moved = generator(text);
+    const still = generator(text);
+    fetch(moved, 3);
+    fetch(still, 3);
+    moved.applyOffset(-500);
+    const expected = fetch(still, 30).map(s => s.centerX - 500);
+    fetch(moved, 30).forEach((s, i) => expect(s.centerX).toBeCloseTo(expected[i]));
+});

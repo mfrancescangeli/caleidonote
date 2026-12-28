@@ -1,0 +1,129 @@
+import { Generator } from './Generator';
+import { NoteCreator } from './NoteCreator';
+import Note from './PaintElements/Note';
+import Symbol from './PaintElements/Symbol';
+import { generatePattern, Repetition } from './pattern/generatePattern';
+import { Random } from './pattern/sequence';
+import { Pattern } from './pattern/types';
+
+const startX = 40;
+const repetitionGap = 20;
+const minChordDistance = 70;
+
+// Turns a pattern into symbols, laying out one whole repetition at a time.
+// That way every beam exists, and has set the stems of its notes, before any of them is drawn.
+export class PatternGenerator implements Generator
+{
+    private creator = new NoteCreator();
+    private repetitions: globalThis.Generator<Repetition>;
+    private pending: Symbol[] = [];
+    private nextChordX = 0;
+
+    constructor(pattern: Pattern, random?: Random)
+    {
+        this.repetitions = generatePattern(pattern, random);
+        this.creator.moveCursor(startX);
+    }
+
+    getBackgroundSymbols = (): Symbol[] =>
+    {
+        return [this.creator.createStaff()];
+    }
+
+    fetchSymbol = (): { s: Symbol, linkedToPrevious: boolean } | undefined =>
+    {
+        if (this.pending.length === 0)
+        {
+            this.pending = this.layOut(this.repetitions.next().value);
+        }
+        const s = this.pending.shift();
+        return s && { s, linkedToPrevious: false };
+    }
+
+    applyOffset = (offset: number): void =>
+    {
+        this.creator.moveCursor(offset);
+        this.nextChordX += offset;
+        this.pending.forEach(s => { s.centerX += offset; });
+    }
+
+    private layOut = ({ items }: Repetition): Symbol[] =>
+    {
+        const creator = this.creator;
+        const symbols: Symbol[] = [];
+        const tuplets: { [id: number]: Note[] } = {};
+        let tieFrom: Note | null = null;
+        const ties: [Note, Note][] = [];
+
+        let beam: number | null = null;
+        const closeBeam = () =>
+        {
+            if (beam !== null)
+            {
+                symbols.push(...Array.from(creator.endGroup()));
+                beam = null;
+            }
+        };
+
+        items.forEach(item =>
+        {
+            if (item.kind === 'chord')
+            {
+                const chord = creator.chord(item.degree, item.alt, item.type);
+                // keep chord names from being written over each other
+                const missing = this.nextChordX - chord.centerX;
+                if (missing > 0)
+                {
+                    chord.centerX += missing;
+                    creator.moveCursor(missing);
+                }
+                this.nextChordX = chord.centerX + minChordDistance;
+                symbols.push(chord);
+                return;
+            }
+
+            // quarter notes and longer have no beam, and interrupt the current one
+            const canBeam = item.denominator >= 8;
+            if (!canBeam || (item.kind === 'note' && item.beam !== beam))
+            {
+                closeBeam();
+            }
+            creator.length(item.denominator, item.dots);
+            if (item.kind === 'rest')
+            {
+                symbols.push(...Array.from(creator.generateRest()));
+                return;
+            }
+
+            if (canBeam && beam === null)
+            {
+                creator.startGroup();
+                beam = item.beam;
+            }
+            const [note] = Array.from(creator.generateNote(item.degree, item.alt));
+            symbols.push(note);
+            if (tieFrom)
+            {
+                ties.push([tieFrom, note]);
+            }
+            tieFrom = item.tied ? note : null;
+            if (item.tuplet)
+            {
+                const { id } = item.tuplet;
+                tuplets[id] = (tuplets[id] || []).concat(note);
+            }
+        });
+        closeBeam();
+        creator.moveCursor(repetitionGap);
+
+        // these depend on the stems, so they come after all the beams
+        ties.forEach(([from, to]) => symbols.push(creator.createTie(from, to)));
+        Object.values(tuplets).forEach(notes => symbols.push(creator.createNPlet(notes)));
+
+        // the painter stops at the first symbol out of sight, so they must go from left to right
+        const left = (s: Symbol) => s.centerX + s.bb.left();
+        return symbols.sort((a, b) => left(a) - left(b));
+    }
+}
+
+export default PatternGenerator;
