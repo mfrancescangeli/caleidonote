@@ -37,6 +37,8 @@ fetches one more Symbol. Generators are lazy `function*`s, so infinite loops are
 | File | Role |
 |---|---|
 | `App.tsx` | Pattern box, sliders and state; builds a new painter for every valid pattern |
+| `Cheatsheet.tsx`, `syntaxExamples.ts` | Syntax panel, and its contents |
+| `insertSnippet.ts` | Where a clicked example goes in the pattern text |
 | `PatternLibrary.tsx` | Load, save and delete controls under the pattern box |
 | `savedPatterns.ts` | Built-in examples (the first is the default) and saved patterns, in `localStorage` |
 | `Generator.tsx` | `Generator` interface, which feeds Symbols to the painter |
@@ -78,7 +80,8 @@ Unused leftovers: `*.js_`, `index.html`, `Ols`, `Slider.tsx`, `PaintElements/Pai
 
 ## Extending
 
-- **New notation**: see the end of `pattern/README.md`.
+- **New notation**: see the end of `pattern/README.md`, and add it to `syntaxExamples.ts`. A test checks
+  that every example there gives a valid pattern.
 - **New drawable**: subclass `Symbol`, set `centerX`, `centerY` and `bb`, implement `draw`,
   then yield it from NoteCreator.
 - **Changing pattern live**: pass Scroller a new painter; it restarts from the beginning.

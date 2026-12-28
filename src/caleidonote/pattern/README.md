@@ -58,6 +58,7 @@ be drawn. Otherwise the name with the fewest accidentals wins.
 `parsePattern(text)` returns a `Pattern`, or an error with its line and column.
 `generatePattern(pattern, random?)` is an endless generator of repetitions, with final pitches
 that go straight into `NoteCreator` with its own transpose left at 0.
+`suggest.ts` finds the "Did you mean" part of error messages.
 
 To add an order, extend `Order` (`types.ts`), `Cycler` (`sequence.ts`) and `orders`
 (`parsePattern.ts`). Named scales are in `music.ts`.

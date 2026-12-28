@@ -39,3 +39,65 @@
     flex: 1 1 180px;
     margin-right: 12px;
 }
+
+/* the cheatsheet goes beside the pattern if there is room, else below */
+.editor
+{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+}
+.editorColumn
+{
+    flex: 1 1 440px;
+    max-width: 600px;
+    min-width: 0;
+    margin-right: 24px;
+}
+.cheatsheet
+{
+    flex: 1 1 320px;
+    max-height: 65vh;
+    overflow-y: auto;
+    min-width: 0;
+    max-width: 640px;
+    font-size: 14px;
+}
+.cheatsheet p
+{
+    margin: 0;
+    color: #555;
+}
+.cheatsheet h4
+{
+    margin: 14px 0 4px;
+}
+.cheatsheetEntry
+{
+    margin-bottom: 2px;
+}
+.cheatsheetEntry button
+{
+    margin: 0 4px 4px 0;
+    padding: 3px 7px;
+    border: 1px solid #c5cae9;
+    border-radius: 4px;
+    background-color: #f3f4fb;
+    color: inherit;
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+}
+.cheatsheetEntry button.code
+{
+    font-family: monospace;
+    white-space: pre-wrap;
+}
+.cheatsheetEntry button:hover
+{
+    background-color: #dfe3f7;
+}
+.cheatsheetEntry span
+{
+    color: #555;
+}

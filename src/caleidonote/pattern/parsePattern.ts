@@ -1,4 +1,5 @@
 import { chordTypes, majorScale, modes } from './music';
+import { closest, closestChord, didYouMean } from './suggest';
 import { AutoChordItem, ChordItem, Key, LickItem, Mode, NoteItem, Order, ParseResult, Setting, Tuplet } from './types';
 
 const maxValues = 200;
@@ -54,6 +55,62 @@ function parseKey(text: string, fixedSpelling: boolean): Key | null
     return m && { degree: letters.indexOf(m[1]) + 7 * parseOctave(m[3]), alt: parseAlt(m[2]), fixedSpelling };
 }
 
+// For a value that is not valid in a setting: what is probably wrong with it
+function valueHint(text: string, names: string[]): string
+{
+    if ((orders as string[]).includes(text))
+    {
+        return `. "${text}" must come last`;
+    }
+    if (names.includes(text))
+    {
+        return `. "${text}" must be the only value`;
+    }
+    return didYouMean(closest(text, names.concat(orders)));
+}
+
+function keyHint(text: string): string
+{
+    if (/^[A-Ga-g][#b]?m(in|inor)?$/.test(text))
+    {
+        return '. For a minor key, add "mode: minor"';
+    }
+    const upper = text[0].toUpperCase() + text.slice(1);
+    return parseKey(upper, true) ? didYouMean(upper) : valueHint(text, Object.keys(toneSets));
+}
+
+function numberHint(text: string, names: string[]): string
+{
+    const range = /^(-?\d+)(?:\.|\.{3,}|-|to)(-?\d+)$/.exec(text);
+    return range ? didYouMean(`${range[1]}..${range[2]}`) : valueHint(text, names);
+}
+
+// For a character that cannot be read as notes
+function lickHint(line: string, index: number): string
+{
+    const found = line[index];
+    const firstWord = /^\s*([A-Za-z]{3,})(?=\s)/.exec(line);
+    const setting = firstWord && closest(firstWord[1], settingNames);
+    const note = /[A-Ga-g]$/.exec(line.slice(0, index));
+    if (setting)
+    {
+        return didYouMean(`${setting}:`);
+    }
+    if (found === '#' && note)
+    {
+        return didYouMean(`^${note[0]}`);
+    }
+    if (found === '"')
+    {
+        return '. The chord needs a closing quote';
+    }
+    if (found === '|')
+    {
+        return '. Bar lines are not supported yet';
+    }
+    return found === 'Z' ? didYouMean('z') : '';
+}
+
 function parseMode({ text, column }: Token): Mode
 {
     const name = text.toLowerCase();
@@ -63,7 +120,7 @@ function parseMode({ text, column }: Token): Mode
     }
     if (text[0] !== '[')
     {
-        throw new PatternError(`Unknown mode "${text}"`, column);
+        throw new PatternError(`Unknown mode "${text}"${valueHint(text, Object.keys(modes))}`, column);
     }
 
     const degrees = text.replace(/[[\]]/g, ' ').trim().split(/\s+/);
@@ -87,7 +144,7 @@ function parseMode({ text, column }: Token): Mode
     return { name: text, scale };
 }
 
-function parseNumbers(tokens: Token[]): number[]
+function parseNumbers(tokens: Token[], names: string[] = []): number[]
 {
     const values: number[] = [];
     for (let i = 0; i < tokens.length; ++i)
@@ -125,7 +182,7 @@ function parseNumbers(tokens: Token[]): number[]
         }
         else
         {
-            throw new PatternError(`Expected a number or a range like 0..7, found "${text}"`, column);
+            throw new PatternError(`Expected a number or a range like 0..7, found "${text}"${numberHint(text, names)}`, column);
         }
     }
     return values;
@@ -141,7 +198,7 @@ function parseSetting(text: string, column: number): Setting
     const name = m[1].toLowerCase();
     if (!settingNames.includes(name))
     {
-        throw new PatternError(`Unknown setting "${m[1]}"`, column);
+        throw new PatternError(`Unknown setting "${m[1]}"${didYouMean(closest(m[1], settingNames.concat('L')))}`, column);
     }
 
     const tokens: Token[] = [];
@@ -179,7 +236,7 @@ function parseSetting(text: string, column: number): Setting
                 const key = parseKey(token.text, true);
                 if (!key)
                 {
-                    throw new PatternError(`Unknown key "${token.text}"`, token.column);
+                    throw new PatternError(`Unknown key "${token.text}"${keyHint(token.text)}`, token.column);
                 }
                 return key;
             })};
@@ -188,7 +245,7 @@ function parseSetting(text: string, column: number): Setting
         case 'move':
             return { name, order, values: parseNumbers(tokens) };
         default:
-            return { name: 'transpose', order, values: toneSet || parseNumbers(tokens) };
+            return { name: 'transpose', order, values: toneSet || parseNumbers(tokens, Object.keys(toneSets)) };
     }
 }
 
@@ -220,7 +277,7 @@ function parseChord(text: string, column: number): ChordItem | AutoChordItem
     const m = /^([A-G])([#b]?)(.*)$/.exec(text);
     if (!m || !chordTypes.hasOwnProperty(m[3]))
     {
-        throw new PatternError(`Unknown chord "${text}"`, column);
+        throw new PatternError(`Unknown chord "${text}"${didYouMean(closestChord(text))}`, column);
     }
     return { kind: 'chord', degree: letters.indexOf(m[1]), alt: parseAlt(m[2]), type: chordTypes[m[3]] };
 }
@@ -289,7 +346,7 @@ class LickParser
             }
             else
             {
-                throw new PatternError(`Unexpected "${line[i]}"`, column);
+                throw new PatternError(`Unexpected "${line[i]}"${lickHint(line, i)}`, column);
             }
         }
     }
