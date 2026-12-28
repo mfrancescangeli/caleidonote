@@ -26,15 +26,16 @@ export const cheatsheet: Section[] =
         // these names hold for the default L: 1/16
         title: 'Lengths, unless you change L:',
         entries: [
-            entry('notes', ['C'], 'semiquaver (1/16)'),
+            entry('notes', ['C4 D E F'], 'a length holds until you write another'),
+            entry('notes', ['C1'], 'semiquaver (1/16), the length you start with'),
             entry('notes', ['C2', 'C3'], 'quaver (1/8), dotted'),
             entry('notes', ['C4', 'C6'], 'semiminim, or crotchet (1/4), dotted'),
             entry('notes', ['C8', 'C12'], 'minim (1/2), dotted'),
             entry('notes', ['C16'], 'semibreve (1/1)'),
-            entry('notes', ['C/'], 'half as long'),
-            entry('notes', ['z', 'z4', 'z8'], 'rests, with the same numbers'),
-            entry('setting', ['L: 1/4'], 'makes C a semiminim and C2 a minim'),
-            entry('setting', ['L: 1/8', 'L: 1/16'], 'makes C a quaver, a semiquaver'),
+            entry('notes', ['C/'], 'demisemiquaver (1/32)'),
+            entry('notes', ['z', 'z4', 'z8'], 'rests, which work the same way'),
+            entry('setting', ['L: 1/4'], 'you start with semiminims, and C2 is a minim'),
+            entry('setting', ['L: 1/8', 'L: 1/16'], 'you start with quavers, semiquavers'),
         ]
     },
     {

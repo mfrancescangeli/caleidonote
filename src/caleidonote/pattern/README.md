@@ -8,16 +8,17 @@ A pattern is a lick plus settings that reshape it on every repetition.
 
 The lick is always written as if in C major. Without settings it means exactly what it says.
 
-## Lick (a subset of ABC)
+## Lick (based on ABC)
 
 | Write | Meaning |
 |---|---|
 | `C D E`, `c d e` | notes from middle C, and an octave higher |
 | `C,` `c'` | an octave down, an octave up |
 | `^F` `_B` | sharp, flat; for that note only, applied after the mode |
-| `C2` `C/2` `C/` `C3/2` | length, multiplying `L:` |
+| `C2` `C/2` `C/` `C3/2` | length, multiplying `L:` (never the length before it) |
+| `C4 D E C1` | a length holds for the notes and rests after it, until another one or `L:`; `1` goes back to `L:` itself |
 | `C4` `C8` `C16` | semiminim (1/4), minim (1/2), semibreve, with the default `L:` |
-| `L: 1/16` | the base length for the lines after it (1/16 if left out) |
+| `L: 1/16` | the unit, and the first length, for the lines after it (1/16 if left out) |
 | `z` | rest |
 | `CD EF` | a space breaks the beam |
 | `(3CDE` | tuplet of 3 notes (2 to 9) |
@@ -26,6 +27,8 @@ The lick is always written as if in C major. Without settings it means exactly w
 | `"Am7"` | chord; follows `key` and `transpose`, but not `mode` or `move` |
 | `"auto"` | chord built on the starting degree, from the current scale |
 | `% text` | comment |
+
+Unlike ABC, a note without a length takes the one before it.
 
 Not supported: chords as stacked notes, repeats, rests or bar lines inside tuplets.
 

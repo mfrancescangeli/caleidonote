@@ -288,13 +288,21 @@ function parseChord(text: string, column: number): ChordItem | AutoChordItem
 class LickParser
 {
     items: LickItem[] = [];
-    baseDenominator = 16;
 
+    private baseDenominator = 16;
+    // a length holds until another one is written
+    private current = { denominator: 16, dots: 0 };
     private beam = 0;
     private tuplets = 0;
     private tuplet: Tuplet | null = null;
     private missing = 0;
     private tiedNote: NoteItem | null = null;
+
+    setBaseLength = (denominator: number) =>
+    {
+        this.baseDenominator = denominator;
+        this.current = { denominator, dots: 0 };
+    }
 
     parseLine = (line: string) =>
     {
@@ -405,15 +413,20 @@ class LickParser
         }
     }
 
-    // 3, /, /4, 3/2 and // (a quarter) all multiply the length given by L:
+    // 3, /, /4, 3/2 and // (a quarter) all multiply the length given by L:, not the current one
     private length = (times: string, slashes: string, divisor: string, column: number) =>
     {
+        if (!times && !slashes)
+        {
+            return this.current;
+        }
         if (divisor && slashes.length !== 1)
         {
             throw new PatternError('Expected a length like 2, /2 or 3/2', column);
         }
         const by = divisor ? Number(divisor) : Math.pow(2, slashes.length);
-        return toLength(times ? Number(times) : 1, this.baseDenominator * by, column);
+        this.current = toLength(times ? Number(times) : 1, this.baseDenominator * by, column);
+        return this.current;
     }
 }
 
@@ -437,7 +450,7 @@ export function parsePattern(text: string): ParseResult
                 {
                     throw new PatternError('Expected a length from 1/1 to 1/64, like "L: 1/16"', 1);
                 }
-                lick.baseDenominator = Number(m[1]);
+                lick.setBaseLength(Number(m[1]));
             }
             else if (setting)
             {

@@ -28,7 +28,7 @@ it('goes from left to right, across repetitions too', () =>
 
 it('beams only short notes, and gives single ones a flag', () =>
 {
-    const symbols = fetch(generator('CDE4F'), 6);
+    const symbols = fetch(generator('CDE4F1'), 6);
     expect([Note, Beam, BeamUnderBeam].map(t => count(symbols, t))).toEqual([4, 1, 1]);
     const notes = symbols.filter(s => s instanceof Note);
     expect(notes.map(n => n.drawFlag)).toEqual([false, false, true, true]);
@@ -124,5 +124,22 @@ describe('natural signs', () =>
     {
         expect(naturals('mode: minor major\nE4 | C4 E4', 4)).toEqual([false, false, false, true]);
         expect(naturals('mode: minor major\nC4 E4', 4)).toEqual([false, false, false, false]);
+    });
+});
+
+it('draws sharps, flats and naturals closer to their own note than to the one before', () =>
+{
+    ['_A4 A ^F F |', 'C4 ^C C _C', 'A3 ^A3 A3 _B3', 'C7 ^C c\'7 ^c\'', '^F1GF^G'].forEach(text =>
+    {
+        const notes = fetch(generator(text), 30).filter(s => s instanceof Note);
+        notes.slice(1).forEach((note, i) =>
+        {
+            const signLeft = note.signLeft();
+            if (signLeft !== null)
+            {
+                const gap = note.centerX + signLeft - (notes[i].centerX + notes[i].headRight());
+                expect(gap).toBeGreaterThanOrEqual(6.99);
+            }
+        });
     });
 });

@@ -2,6 +2,14 @@ import NotePaintContext from './NotePaintContext'
 import Symbol from './Symbol'
 import * as DrawUtils from './DrawUtils'
 
+// Where each sign is drawn, and how far left it reaches, in staff spaces from the centre of the note
+const signs =
+{
+    flat: { x: -1.45, left: -1.55, draw: DrawUtils.drawFlat },
+    sharp: { x: -1.35, left: -1.85, draw: DrawUtils.drawSharp },
+    natural: { x: -1.15, left: -1.5, draw: DrawUtils.drawNatural },
+};
+
 class Note extends Symbol
 {
     pitch :number;
@@ -43,6 +51,29 @@ class Note extends Symbol
         }
     }
     
+    private sign = () =>
+    {
+        return this.alt === -1 ? signs.flat : this.alt === 1 ? signs.sharp : this.natural ? signs.natural : null;
+    }
+
+    // The short lines of notes outside the staff are wider than the note, and push the sign away
+    private hasLedgerLines = () => this.pitch <= 0 || this.pitch >= 12;
+    private signShift = () => this.hasLedgerLines() ? -0.5 : 0;
+
+    // How far the sharp, flat or natural reaches to the left of the centre; null if there is none
+    signLeft = (): number | null =>
+    {
+        const sign = this.sign();
+        return sign && (sign.left + this.signShift()) * this.context.space;
+    }
+
+    // How far the note reaches to the right of the centre, with its dots but without its flag
+    headRight = (): number =>
+    {
+        const head = this.hasLedgerLines() ? 1.1 : 0.6;
+        return Math.max(head, this.dots > 0 ? 1.45 + 0.7 * (this.dots - 1) : 0) * this.context.space;
+    }
+
     getstemX = (above :boolean) :number =>
     {
         return above ? 0.6*this.context.space : -0.6*this.context.space;
@@ -161,20 +192,11 @@ class Note extends Symbol
         DrawUtils.drawDots(1.3, this.pitch, this.dots, ctx);
         
         // Draw sharp/flat/natural
-        if ( this.alt === -1 )
+        const sign = this.sign();
+        if ( sign )
         {
-            ctx.translate(-1.8,0.2);
-            DrawUtils.drawFlat(ctx);
-        }
-        else if ( this.alt === 1 )
-        {
-            ctx.translate(-1.8,0);
-            DrawUtils.drawSharp(ctx);
-        }
-        else if ( this.natural )
-        {
-            ctx.translate(-1.8,0);
-            DrawUtils.drawNatural(ctx);
+            ctx.translate(sign.x + this.signShift(), this.alt === -1 ? 0.2 : 0);
+            sign.draw(ctx);
         }
        
         ctx.restore();

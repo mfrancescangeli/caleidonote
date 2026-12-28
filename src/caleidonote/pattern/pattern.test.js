@@ -57,6 +57,17 @@ describe('lick', () =>
         expect(lengths('L: 1/8\nC C3/2')).toEqual([[8, 0], [8, 1]]);
     });
 
+    it('keeps a length until another one is written', () =>
+    {
+        const lengths = text => parse(text).lick.filter(i => i.denominator).map(i => i.denominator + '.'.repeat(i.dots));
+        expect(lengths('C D4 E "C" | F z\nG C1 D')).toEqual(['16', '4', '4', '4', '4', '4', '16', '16']);
+        expect(lengths('C3 D z E/ F')).toEqual(['8.', '8.', '8.', '32', '32']);
+        expect(lengths('(3C2DE F')).toEqual(['8', '8', '8', '8']);
+        // the numbers count in L:, not in the length before
+        expect(lengths('C4 D2 E2')).toEqual(['4', '8', '8']);
+        expect(lengths('C4 D\nL: 1/8\nE F2 G')).toEqual(['4', '4', '8', '4', '4']);
+    });
+
     it('breaks beams at spaces and new lines', () =>
     {
         const beams = parse('CD EF\nGA').lick.map(i => i.beam);

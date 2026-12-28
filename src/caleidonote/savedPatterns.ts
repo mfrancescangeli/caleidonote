@@ -14,9 +14,9 @@ export const examples: NamedPattern[] =
             '% ii-V-I with a bit of everything',
             'transpose: -5..6 shuffle',
             'L: 1/16',
-            '"Dm7" D2F2 A3c (3c2B2A2 z2^F2 |',
-            '"G7" G2B2 d2f2 _a4 g4- |',
-            '"Cmaj7" g4 e4 c8 ||',
+            '"Dm7" D2F A3c1 (3c2BA z^F |',
+            '"G7" GB df _a4 g- |',
+            '"Cmaj7" g e c8 ||',
         ].join('\n')
     },
 ];

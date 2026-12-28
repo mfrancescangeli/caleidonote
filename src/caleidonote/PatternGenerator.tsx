@@ -9,6 +9,8 @@ import { Pattern } from './pattern/types';
 const startX = 40;
 const repetitionGap = 20;
 const minChordDistance = 70;
+// between a sharp, flat or natural and the note before it: more than to its own note
+const minSignDistance = 7;
 
 // Turns a pattern into symbols, laying out one whole repetition at a time.
 // That way every beam exists, and has set the stems of its notes, before any of them is drawn.
@@ -55,6 +57,7 @@ export class PatternGenerator implements Generator
         const symbols: Symbol[] = [];
         const tuplets: { [id: number]: Note[] } = {};
         let tieFrom: Note | null = null;
+        let previous: Note | null = null;
         const ties: [Note, Note][] = [];
 
         // without bar lines, each repetition is read on its own
@@ -127,6 +130,18 @@ export class PatternGenerator implements Generator
                 // a tie carries the sharp or flat over, so it is not written again
                 note.alt = 0;
             }
+            const signLeft = note.signLeft();
+            if (signLeft !== null && previous)
+            {
+                const missing = previous.centerX + previous.headRight() + minSignDistance
+                    - (note.centerX + signLeft);
+                if (missing > 0)
+                {
+                    note.centerX += missing;
+                    creator.moveCursor(missing);
+                }
+            }
+            previous = note;
             tieFrom = item.tied ? note : null;
             if (item.tuplet)
             {
