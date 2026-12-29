@@ -1,22 +1,22 @@
 {
   "files": {
     "main.css": "/caleidonote/static/css/main.e5eb1134.chunk.css",
-    "main.js": "/caleidonote/static/js/main.e349a6b9.chunk.js",
-    "main.js.map": "/caleidonote/static/js/main.e349a6b9.chunk.js.map",
+    "main.js": "/caleidonote/static/js/main.e4493fbb.chunk.js",
+    "main.js.map": "/caleidonote/static/js/main.e4493fbb.chunk.js.map",
     "runtime-main.js": "/caleidonote/static/js/runtime-main.11e2310d.js",
     "runtime-main.js.map": "/caleidonote/static/js/runtime-main.11e2310d.js.map",
-    "static/js/2.38dfe5ae.chunk.js": "/caleidonote/static/js/2.38dfe5ae.chunk.js",
-    "static/js/2.38dfe5ae.chunk.js.map": "/caleidonote/static/js/2.38dfe5ae.chunk.js.map",
+    "static/js/2.7298e16e.chunk.js": "/caleidonote/static/js/2.7298e16e.chunk.js",
+    "static/js/2.7298e16e.chunk.js.map": "/caleidonote/static/js/2.7298e16e.chunk.js.map",
     "index.html": "/caleidonote/index.html",
-    "precache-manifest.4d765ec911c7a4090499fac0aadaf227.js": "/caleidonote/precache-manifest.4d765ec911c7a4090499fac0aadaf227.js",
+    "precache-manifest.b086d8006ccbc58f9feadb638c05d918.js": "/caleidonote/precache-manifest.b086d8006ccbc58f9feadb638c05d918.js",
     "service-worker.js": "/caleidonote/service-worker.js",
     "static/css/main.e5eb1134.chunk.css.map": "/caleidonote/static/css/main.e5eb1134.chunk.css.map",
-    "static/js/2.38dfe5ae.chunk.js.LICENSE.txt": "/caleidonote/static/js/2.38dfe5ae.chunk.js.LICENSE.txt"
+    "static/js/2.7298e16e.chunk.js.LICENSE.txt": "/caleidonote/static/js/2.7298e16e.chunk.js.LICENSE.txt"
   },
   "entrypoints": [
     "static/js/runtime-main.11e2310d.js",
-    "static/js/2.38dfe5ae.chunk.js",
+    "static/js/2.7298e16e.chunk.js",
     "static/css/main.e5eb1134.chunk.css",
-    "static/js/main.e349a6b9.chunk.js"
+    "static/js/main.e4493fbb.chunk.js"
   ]
 }

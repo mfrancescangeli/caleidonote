@@ -65,7 +65,8 @@
 
     const barTicks = ({ count, unit }) => count * 16 * ticksPerSixteenth / unit;
 
-    function readOptions(options)
+    // others: what can be there besides the usual ones
+    function readOptions(options, others = [])
     {
         if (options === undefined)
         {
@@ -75,10 +76,10 @@
         {
             throw new Error('The options go between braces, like { transpose: 3 }');
         }
-        const unknown = Object.keys(options).find(name => !optionNames.includes(name));
+        const unknown = Object.keys(options).find(name => !optionNames.includes(name) && !others.includes(name));
         if (unknown)
         {
-            throw new Error('Unknown option "' + unknown + '". There are: ' + optionNames.join(', '));
+            throw new Error('Unknown option "' + unknown + '". There are: ' + optionNames.concat(others).join(', '));
         }
         if (options.meter !== undefined)
         {
@@ -177,7 +178,362 @@
         return { notes, ticks, tuplets };
     }
 
+    // ---- Notes and chords
+    // A pitch is { degree, alt }, as in the page: degrees are letters (C is 0, c is 7), alt is in semitones
+
+    const majorScale = [0, 2, 4, 5, 7, 9, 11];
+    const letters = 'CDEFGAB';
+    const mod = (n, by) => ((n % by) + by) % by;
+    const toneOf = ({ degree, alt }) => Math.floor(degree / 7) * 12 + majorScale[mod(degree, 7)] + alt;
+    const spell = (tone, degree) => ({ degree, alt: tone - toneOf({ degree, alt: 0 }) });
+
+    function toNote({ degree, alt })
+    {
+        const octave = Math.floor(degree / 7);
+        const letter = letters[mod(degree, 7)];
+        return (alt < 0 ? '_' : '^').repeat(Math.abs(alt)) + (octave > 0 ? letter.toLowerCase() : letter)
+            + (octave > 0 ? '\'' : ',').repeat(octave > 0 ? octave - 1 : -octave);
+    }
+
+    function toPitch(note)
+    {
+        const m = typeof note === 'string' && /^(\^{1,2}|_{1,2})?([A-Ga-g])([,']*)$/.exec(note);
+        if (!m)
+        {
+            throw new Error('Expected a note like C, ^F or b\', found ' + JSON.stringify(note));
+        }
+        const upper = m[2].toUpperCase();
+        const octaves = m[3].split('').reduce((sum, c) => sum + (c === '\'' ? 1 : -1), m[2] === upper ? 0 : 1);
+        const sign = m[1] || '';
+        return { degree: letters.indexOf(upper) + 7 * octaves, alt: sign[0] === '_' ? -sign.length : sign.length };
+    }
+
+    const ionian = majorScale;
+    const dorian = [0, 2, 3, 5, 7, 9, 10];
+    const mixolydian = [0, 2, 4, 5, 7, 9, 10];
+    const locrian = [0, 1, 3, 5, 6, 8, 10];
+    const melodicMinor = [0, 2, 3, 5, 7, 9, 11];
+    const lydianAugmented = [0, 2, 4, 6, 8, 9, 11];
+    const augmented = [0, 2, 4, 6, 8, 9, 10];
+    const triad = [0, 2, 4];
+    const seventh = [0, 2, 4, 6];
+
+    // For each name that a chord can have: the scale to play on it, and which steps of it are the chord
+    const chordTypes = {};
+    [
+        [' maj', ionian, triad],
+        ['maj7 M7', ionian, seventh],
+        ['maj9', ionian, [0, 1, 2, 4, 6]],
+        ['m min -', dorian, triad],
+        ['m6 -6', dorian, [0, 2, 4, 5]],
+        ['m7 min7 -7', dorian, seventh],
+        ['mMaj7 mmaj7', melodicMinor, seventh],
+        ['aug +', lydianAugmented, triad],
+        ['aug7 +7', augmented, seventh],
+        ['aug9 +9', augmented, [0, 1, 2, 4, 6]],
+        ['augMaj7 augmaj7', lydianAugmented, seventh],
+        ['dim', locrian, triad],
+        ['dim7', [0, 2, 3, 5, 6, 8, 9], seventh],
+        ['hdim m7b5', locrian, seventh],
+        ['sus4', mixolydian, [0, 3, 4]],
+        ['6', ionian, [0, 2, 4, 5]],
+        ['7', mixolydian, seventh],
+        ['7b5', [0, 2, 4, 5, 6, 8, 10], seventh],
+        ['9', mixolydian, [0, 1, 2, 4, 6]],
+        ['11', mixolydian, [0, 1, 3, 4, 6]],
+    ].forEach(([names, scale, steps]) => names.split(' ').forEach(name => { chordTypes[name] = { scale, steps }; }));
+
+    // scale: only if it is not the usual one of this type
+    function makeChord(rootPitch, type, scale = chordTypes[type].scale)
+    {
+        const pitches = scale.map((tone, step) => spell(toneOf(rootPitch) + tone, rootPitch.degree + step));
+        const inChord = chordTypes[type].steps.map(step => pitches[step]);
+        return {
+            name: letters[mod(rootPitch.degree, 7)] + (rootPitch.alt < 0 ? 'b' : '#').repeat(Math.abs(rootPitch.alt)) + type,
+            notes: inChord.map(toNote),
+            scale: pitches.map(toNote),
+            type
+        };
+    }
+
+    // The name of the root that gives the fewest sharps and flats; flats if it is the same
+    function bestRoot(tone, type)
+    {
+        const cost = pitch => chordTypes[type].scale.reduce((sum, t, step) =>
+            sum + Math.abs(spell(tone + t, pitch.degree + step).alt), pitch.alt > 0 ? 0.5 : 0);
+        return [0, 1, 2, 3, 4, 5, 6, 7].map(degree => spell(tone, degree)).filter(({ alt }) => Math.abs(alt) <= 1)
+            .reduce((best, pitch) => cost(pitch) < cost(best) ? pitch : best);
+    }
+
+    function parseChord(text, semitones = 0)
+    {
+        const m = /^([A-G])([#b]?)(.*)$/.exec(text);
+        if (!m || !Object.prototype.hasOwnProperty.call(chordTypes, m[3]))
+        {
+            throw new Error('Unknown chord "' + text + '". Expected something like Dm7, G7 or Bbmaj7');
+        }
+        const pitch = { degree: letters.indexOf(m[1]), alt: m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0 };
+        return makeChord(semitones === 0 ? pitch : bestRoot(mod(toneOf(pitch) + semitones, 12), m[3]), m[3]);
+    }
+
+    const isChord = value => !!value && typeof value === 'object' && Array.isArray(value.notes) && Array.isArray(value.scale);
+
+    function toChord(value)
+    {
+        if (isChord(value))
+        {
+            return value;
+        }
+        if (typeof value === 'string')
+        {
+            return parseChord(value);
+        }
+        throw new Error('Expected a chord like \'Dm7\', found ' + JSON.stringify(value));
+    }
+
+    // The chords of one bar: one, or several that share it
+    const toChordBar = value => (Array.isArray(value) ? value : [value]).map(toChord);
+
+    // 'Dm7 G7' is two bars, 'Dm7 G7 | Cmaj7' too: with bar lines, the chords between them share the bar
+    function parseChords(text, semitones)
+    {
+        const bars = text.includes('|') ? text.split('|').filter(part => part.trim()) : toList(text, 'chords');
+        const result = bars.map(part => part.trim().split(/\s+/).map(name => parseChord(name, semitones)));
+        return result.map(inBar => inBar.length === 1 ? inBar[0] : inBar);
+    }
+
+    // Where each beat starts. The same beats as in src/caleidonote/script/writeBar.ts
+    function beatStarts({ count, unit })
+    {
+        const unitTicks = 16 * ticksPerSixteenth / unit;
+        let beats;
+        if (unit <= 4)
+        {
+            beats = Array(count * 4 / unit).fill(4 * ticksPerSixteenth);
+        }
+        else if (count % 3 === 0)
+        {
+            beats = Array(count / 3).fill(3 * unitTicks);
+        }
+        else if (count === 5)
+        {
+            beats = [3 * unitTicks, 2 * unitTicks];
+        }
+        else
+        {
+            beats = Array(Math.floor(count / 2)).fill(2 * unitTicks);
+            if (count % 2 === 1)
+            {
+                beats[Math.max(0, beats.length - 1)] = count === 1 ? unitTicks : 3 * unitTicks;
+            }
+        }
+        let at = 0;
+        return beats.map(beat => (at += beat) - beat);
+    }
+
+    // Chords that share a bar, spread over its beats
+    function placeChords(chords, meter)
+    {
+        const starts = beatStarts(meter);
+        if (chords.length > starts.length)
+        {
+            throw new Error(chords.length + ' chords do not fit in the ' + starts.length + ' beats of a bar');
+        }
+        return chords.map((chord, i) => ({ at: starts[Math.floor(i * starts.length / chords.length)], chord }));
+    }
+
+    // ---- Melodies on chords
+
+    // Notes on a beat, or held over one, belong to the chord. The last note before each of them can lead
+    // into it, and the others go there by the scale. It knows the next chord, so it leads into the next bar too
+    class Line
+    {
+        constructor(source, options)
+        {
+            const { range = 'B, b', approach = 0.8, chromatic = 0.5 } = options;
+            const unknown = Object.keys(options).find(name => !['range', 'approach', 'chromatic'].includes(name));
+            if (unknown)
+            {
+                throw new Error('Unknown option "' + unknown + '" for line. There are: range, approach, chromatic');
+            }
+            const ends = toList(range, 'range').map(toPitch).map(toneOf);
+            if (ends.length !== 2 || ends[1] - ends[0] < 12)
+            {
+                throw new Error('range needs its lowest and highest notes, at least an octave apart, like \'C c\\\'\'');
+            }
+            [this.low, this.high] = ends;
+            this.approach = approach;
+            this.chromatic = chromatic;
+            this.source = typeof source === 'function' ? source
+                : typeof source === 'string' ? () => parseChords(source) : () => source;
+            this.bars = [];
+            this.last = null;       // the last note
+            this.up = 0;            // where it was going
+            this.target = null;     // the first note of the next bar, if something leads into it
+        }
+
+        // The chords of a bar: 0 is this one, 1 the next one
+        chordsOf(bar)
+        {
+            while (this.bars.length <= bar)
+            {
+                const more = this.source();
+                const bars = typeof more === 'string' ? parseChords(more) : Array.isArray(more) ? more : [more];
+                if (bars.length === 0)
+                {
+                    throw new Error('line needs at least one chord');
+                }
+                this.bars.push(...bars.map(toChordBar));
+            }
+            return this.bars[bar];
+        }
+
+        // All the octaves of some notes, inside the range
+        inRange(notes)
+        {
+            const result = [];
+            notes.map(toPitch).forEach(({ degree, alt }) =>
+            {
+                for (let octave = -4; octave <= 6; ++octave)
+                {
+                    const pitch = { degree: mod(degree, 7) + 7 * octave, alt };
+                    const tone = toneOf(pitch);
+                    if (tone >= this.low && tone <= this.high)
+                    {
+                        result.push({ pitch, tone });
+                    }
+                }
+            });
+            return result;
+        }
+
+        // Near the last note, and more often in the same direction. steps: how many notes there are to get there
+        chooseTarget(chord, steps)
+        {
+            const all = this.inRange(chord.notes);
+            if (!this.last)
+            {
+                const middle = (this.low + this.high) / 2;
+                return choose(all.map(note => [note, 1 / (1 + Math.abs(note.tone - middle))]));
+            }
+            const distance = note => Math.abs(note.tone - this.last.tone);
+            const others = all.filter(note => distance(note) > 0);
+            const near = others.filter(note => distance(note) <= Math.min(12, 5 + 2 * steps));
+            const nearest = others.reduce((best, note) => distance(note) < distance(best) ? note : best);
+            return choose((near.length > 0 ? near : [nearest]).map(note =>
+                [note, (Math.sign(note.tone - this.last.tone) === this.up ? 1.5 : 1) / (2 + distance(note))]));
+        }
+
+        chooseApproach(target, chord)
+        {
+            const steps = this.inRange(chord.scale).filter(({ tone }) => tone !== target.tone && Math.abs(tone - target.tone) <= 2);
+            const semitones = semitonesAround(target.pitch).map(pitch => ({ pitch, tone: toneOf(pitch) }))
+                .filter(({ tone }) => tone >= this.low && tone <= this.high);
+            const notes = steps.length === 0 || Math.random() < this.chromatic ? semitones : steps;
+            const others = notes.filter(({ tone }) => !this.last || tone !== this.last.tone);
+            return choose((others.length > 0 ? others : notes).map(note => [note, 1]));
+        }
+
+        // A note of the scale on the way to another one, that is some notes away
+        chooseStep(goal, chord, notesLeft)
+        {
+            const scale = this.inRange(chord.scale);
+            const from = this.last || goal;
+            const near = scale.filter(({ tone }) => tone !== from.tone && Math.abs(tone - from.tone) <= 4);
+            return choose((near.length > 0 ? near : scale).map(note =>
+            {
+                // how far it would still have to go for each note left
+                const left = Math.abs(note.tone - goal.tone) / notesLeft;
+                return [note, (note.tone === goal.tone && notesLeft === 1 ? 0.05 : 1) / (1 + left * left)];
+            }));
+        }
+
+        add(note, result)
+        {
+            this.up = this.last ? Math.sign(note.tone - this.last.tone) : 0;
+            this.last = note;
+            result.push(toNote(note.pitch));
+        }
+
+        // onsets: { at, ticks } for each note. Gives the notes, and the chords to write
+        nextBar(onsets, meter)
+        {
+            const placed = placeChords(this.chordsOf(0), meter);
+            const chordAt = at => placed.filter(p => p.at <= at).pop().chord;
+            const starts = beatStarts(meter);
+            const result = [];
+
+            // from the last note to a target, through the onsets in between
+            const lead = (between, target) => between.forEach(({ at }, i) =>
+            {
+                const chord = chordAt(at);
+                const left = between.length - i;
+                this.add(left === 1 && Math.random() < this.approach
+                    ? this.chooseApproach(target, chord) : this.chooseStep(target, chord, left), result);
+            });
+
+            let between = [];
+            onsets.forEach((onset, i) =>
+            {
+                const beat = starts.find(start => start > onset.at - 0.01 && start < onset.at + onset.ticks - 0.01);
+                if (beat === undefined)
+                {
+                    between.push(onset);
+                    return;
+                }
+                const planned = i === 0 && onset.at === 0 ? this.target : null;
+                const target = planned || this.chooseTarget(chordAt(beat), between.length);
+                lead(between, target);
+                this.add(target, result);
+                between = [];
+            });
+            this.target = null;
+            if (between.length > 0)
+            {
+                this.target = this.chooseTarget(this.chordsOf(1)[0], between.length);
+                lead(between, this.target);
+            }
+            this.bars.shift();
+            return { notes: result, chords: placed };
+        }
+    }
+
+    // A semitone below and one above, with the name that is easiest to read: D# goes to E, and Ab to G
+    function semitonesAround(pitch)
+    {
+        return [-1, 1].map(by =>
+        {
+            const tone = toneOf(pitch) + by;
+            const next = spell(tone, pitch.degree + by);
+            const same = spell(tone, pitch.degree);
+            return Math.abs(same.alt) < Math.abs(next.alt) ? same : next;
+        });
+    }
+
     // ---- What the script can use
+
+    // When each note starts and how long it lasts, with the tied ones as one
+    function findOnsets(parts)
+    {
+        const onsets = [];
+        let at = 0;
+        let tied = false;
+        parts.forEach(part => part.notes.forEach(note =>
+        {
+            const ticks = note.tuplet ? note.ticks * tupletRatio(note.tuplet.size) : note.ticks;
+            if (tied)
+            {
+                onsets[onsets.length - 1].ticks += ticks;
+            }
+            else if (!note.rest)
+            {
+                onsets.push({ at: Math.round(at * 1000) / 1000, ticks });
+            }
+            tied = note.tied;
+            at += ticks;
+        }));
+        return onsets;
+    }
 
     function emit(item)
     {
@@ -269,10 +625,10 @@
             return result;
         },
 
-        // One bar. notes: a list, repeated if it is short, or a function that gives one note at a time
+        // One bar. notes: a list, repeated if it is short, a function that gives one note at a time, or a line
         bar: (rhythm, notes = 'B', options) =>
         {
-            const used = Object.assign({}, settings, readOptions(options));
+            const used = Object.assign({}, settings, readOptions(options, ['chord']));
             const meter = parseMeter(used.meter);
             const parts = toList(rhythm, 'bar').map(parseRhythm);
             const length = parts.reduce((sum, part) => sum + part.ticks, 0);
@@ -282,6 +638,19 @@
                     + used.meter + ' needs ' + barTicks(meter) / ticksPerSixteenth
                     // fillBar has already chosen the rhythm by the time bar gets its options
                     + (used.meter !== settings.meter ? '. To change the meter for fillBar too, use set({ meter: \'' + used.meter + '\' }) before' : ''));
+            }
+
+            let placed = [];
+            if (notes instanceof Line)
+            {
+                const planned = notes.nextBar(findOnsets(parts), meter);
+                notes = planned.notes.length > 0 ? planned.notes : 'B';
+                placed = planned.chords;
+            }
+            if (used.chord !== undefined)
+            {
+                placed = placeChords(typeof used.chord === 'string'
+                    ? toList(used.chord, 'chord').map(toChord) : toChordBar(used.chord), meter);
             }
 
             const list = typeof notes === 'function' ? null : toList(notes, 'bar');
@@ -303,8 +672,63 @@
                 }
                 events.push(event);
             }));
-            emit({ kind: 'bar', events, meter, options: used });
+            const chords = placed.map(({ at, chord }) => ({ at, name: chord.name }));
+            emit({ kind: 'bar', events, chords, meter, options: used });
         },
+
+        // Chords by name, one for each bar: 'Dm7 G7 Cmaj7'. With bar lines, several can share one: 'Dm7 G7 | Cmaj7'
+        chords: (names, semitones = 0) =>
+        {
+            if (typeof names !== 'string')
+            {
+                throw new Error('chords needs their names, like chords(\'Dm7 G7 Cmaj7\')');
+            }
+            return parseChords(names, semitones);
+        },
+
+        // The seven chords of a key, like 'C' or 'Am', from its first note. They are played with its notes
+        chordsIn: (key, size = 4) =>
+        {
+            const m = /^([A-G][#b]?)(m?)$/.exec(key);
+            if (!m || (size !== 3 && size !== 4))
+            {
+                throw new Error(m ? 'Chords in a key have 3 or 4 notes' : 'Expected a key like \'C\' or \'Am\', found ' + JSON.stringify(key));
+            }
+            const first = toPitch(parseChord(m[1]).notes[0]);
+            const scale = m[2] ? [0, 2, 3, 5, 7, 8, 10] : majorScale;
+            const types = size === 3 ? ['', 'm', 'm', '', '', 'm', 'dim'] : ['maj7', 'm7', 'm7', 'maj7', '7', 'm7', 'm7b5'];
+            return scale.map((tone, step) =>
+            {
+                const own = scale.map((_, i) => scale[(step + i) % 7] + (step + i >= 7 ? 12 : 0) - tone);
+                const pitch = spell(toneOf(first) + tone, first.degree + step);
+                return makeChord({ degree: mod(pitch.degree, 7), alt: pitch.alt }, types[(step + (m[2] ? 5 : 0)) % 7], own);
+            });
+        },
+
+        // Any root, with one of these types
+        randomChord: (types = 'maj7 m7 7 m7b5') =>
+        {
+            const type = choose(toChoices(types, 'randomChord'));
+            if (!Object.prototype.hasOwnProperty.call(chordTypes, type))
+            {
+                throw new Error('Unknown type of chord "' + type + '". Expected something like \'maj7 m7 7\'');
+            }
+            return makeChord(bestRoot(Math.floor(Math.random() * 12), type), type);
+        },
+
+        // A melody on chords, for the notes of bars: each bar takes the next one. When they end, they start again.
+        // chords: a list, or a function that gives the next ones
+        line: (chords, options = {}) =>
+        {
+            if (typeof chords !== 'function' && typeof chords !== 'string' && !Array.isArray(chords) && !isChord(chords))
+            {
+                throw new Error('line needs chords, like line(\'Dm7 G7 Cmaj7\')');
+            }
+            return new Line(chords, options);
+        },
+
+        // A note a semitone below or above another one
+        approach: note => toNote(choose(semitonesAround(toPitch(note)).map(pitch => [pitch, 1]))),
 
         // A pattern, once
         play: (text, options) =>
