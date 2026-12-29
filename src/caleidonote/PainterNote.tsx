@@ -4,7 +4,12 @@ import Signature from './PaintElements/Signature';
 import Queue from './Queue';
 import Generator from './Generator';
 import Fetcher from './Fetcher';
-import Timeline from './Timeline';
+import Timeline, { SoundingNote } from './Timeline';
+
+// In crotchets. Notes can be tied without an end, but it is not worth looking further than this
+const longestNote = 32;
+// How long notes are kept after they start: if the music stops, the last ones can be asked for again
+const kept = 2;
 
 class PainterNote implements Painter
 {
@@ -20,6 +25,7 @@ class PainterNote implements Painter
 
     fetcher = new Fetcher();
     private timeline = new Timeline();
+    private notes: SoundingNote[] = [];
 
     constructor(generator: Generator)
     {
@@ -114,6 +120,23 @@ class PainterNote implements Painter
         return this.timeline.between(after, until);
     }
 
+    notesBetween = (after: number, until: number) =>
+    {
+        while (this.notes.length > 0 && this.notes[0].time < after - kept)
+        {
+            this.notes.shift();
+        }
+        const found = this.notes.filter(({ time }) => time > after && time <= until);
+        found.forEach(note =>
+        {
+            while (note.open && note.duration < longestNote && this.fetchSymbol())
+            {
+                // the next note has made it longer, or will
+            }
+        });
+        return found;
+    }
+
     // apply new offset to the graphics stuff and return the new rightmost coordinate (in canvas X)
     applyOffset = (offset: number, context: CanvasRenderingContext2D) : number =>
     {
@@ -145,6 +168,7 @@ class PainterNote implements Painter
     {
         let symbol = this.fetcher.fetchSymbol();
         this.timeline.add(this.fetcher.takeBeats());
+        this.notes.push(...this.fetcher.takeNotes());
         if (symbol)
         {
             this.elementList.pushBack(symbol);

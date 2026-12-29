@@ -67,6 +67,52 @@ describe('beats', () =>
     });
 });
 
+describe('the notes that are heard', () =>
+{
+    const notesOf = (g, until) =>
+    {
+        const painter = new PainterNote(g);
+        painter.positionAt(until);
+        return painter.notesBetween(-Infinity, until);
+    };
+    const show = notes => notes.map(n => `${n.tone}@${+n.time.toFixed(2)}+${+n.duration.toFixed(2)}`).join(' ');
+
+    it('have the right pitch, time and length, and rests are silent', () =>
+    {
+        expect(show(notesOf(generator('C4 ^F2z2 (3_B,2z2c2 d8'), 4))).toBe('0@0+1 6@1+0.5 -2@2+0.33 12@2.67+0.33 14@3+2');
+    });
+
+    it('follow the key signature and the transposition, whatever signs are written', () =>
+    {
+        const g = generator('signature: G\ntranspose: 2\n^F4 ^F4 G4 ^c4 |');
+        expect(notesOf(g, 3).map(n => n.tone)).toEqual([8, 8, 9, 15]);
+    });
+
+    it('are held when they are tied, also over the bar line', () =>
+    {
+        expect(show(notesOf(generator('C4-C2D2- | D4 E4 |'), 3))).toBe('0@0+1.5 2@1.5+1.5 4@3+1');
+        const notes = notesOf(scriptGenerator("bar('x4 x4 x8-', 'C D E'); bar('x4 x12', 'F')"), 5);
+        expect(show(notes)).toBe('0@0+1 2@1+1 4@2+3 5@5+3');
+    });
+
+    it('do not wait for the end of a note that never ends', () =>
+    {
+        const [note] = notesOf(scriptGenerator("bar('x16-', 'C')"), 2);
+        expect(note.duration).toBeGreaterThanOrEqual(32);
+        expect(note.duration).toBeLessThan(60);
+    });
+
+    it('are given once, and again only if they are asked for again', () =>
+    {
+        const painter = new PainterNote(generator('CDEG'));
+        painter.positionAt(6);
+        const times = (from, to) => painter.notesBetween(from, to).map(n => n.time);
+        expect(times(4, 4.5)).toEqual([4.25, 4.5]);
+        expect(times(4.5, 5)).toEqual([4.75, 5]);
+        expect(times(4.6, 5)).toEqual([4.75, 5]);
+    });
+});
+
 describe('the position', () =>
 {
     const beats = [0, 100, 180, 400, 450, 500].map((x, time) => ({ time, x: x + 300, accent: false }));

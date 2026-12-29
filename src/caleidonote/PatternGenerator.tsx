@@ -7,12 +7,12 @@ import Rest from './PaintElements/Rest';
 import Symbol from './PaintElements/Symbol';
 import { mod } from './PaintElements/Utils';
 import { generatePattern, Repetition } from './pattern/generatePattern';
-import { signatureDegrees } from './pattern/music';
+import { signatureDegrees, toTone } from './pattern/music';
 import { Random } from './pattern/sequence';
 import { Meter, NoteItem, Pattern, RestItem, Tuplet } from './pattern/types';
 import { beatsOf } from './script/writeBar';
 import { duration, noteSpacing } from './spacing';
-import { Beat } from './Timeline';
+import { Beat, SoundingNote } from './Timeline';
 
 // leaves some time before the first note gets to where it is played
 const startX = 260;
@@ -59,6 +59,8 @@ export class PatternGenerator implements Generator
     private nextBeat = 0;
     private atBarStart = false;
     private beats: Beat[] = [];
+    private notes: SoundingNote[] = [];
+    private lastNote: SoundingNote | null = null;
 
     constructor(music: Pattern | Source, random?: Random)
     {
@@ -102,6 +104,28 @@ export class PatternGenerator implements Generator
         const { beats } = this;
         this.beats = [];
         return beats;
+    }
+
+    takeNotes = (): SoundingNote[] =>
+    {
+        const { notes } = this;
+        this.notes = [];
+        return notes;
+    }
+
+    private addSoundingNote = (item: NoteItem, time: number): void =>
+    {
+        const length = duration(item.denominator, item.dots, item.tuplet);
+        if (this.lastNote && this.lastNote.open)
+        {
+            this.lastNote.duration += length;
+            this.lastNote.open = item.tied;
+        }
+        else
+        {
+            this.lastNote = { time, duration: length, tone: toTone(item), open: item.tied };
+            this.notes.push(this.lastNote);
+        }
     }
 
     // The beats from this.time to the end. They are counted from each bar line; without any, they just go on.
@@ -332,6 +356,7 @@ export class PatternGenerator implements Generator
             previous = note;
             this.tieFrom = item.tied ? note : null;
             addToTuplet(note, item.tuplet);
+            this.addSoundingNote(item, time);
             addOnset(note, item);
         });
         closeBeam();

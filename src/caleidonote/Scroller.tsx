@@ -1,7 +1,7 @@
 import * as React from 'react';
 import './App.css'
 import Painter from './Painter'
-import Metronome from './Metronome'
+import Sound from './Sound'
 import { ink, paper } from './theme'
 import Clef, { signatureX, staffPosition } from './Clef'
 
@@ -9,7 +9,9 @@ type ScrollerProps =
 {
     zoom: number,
     bpm: number,                    // crotchets in a minute
-    metronome: Metronome | null,    // null if it is off
+    sound: Sound,
+    metronome: boolean,
+    playNotes: boolean,
     playing: boolean,
     painter: Painter
 }
@@ -34,8 +36,8 @@ const playX = 140;
 // or further left, if the screen is too narrow
 const furthestPlay = 0.6;
 
-// How long before its time a click is given to the sound card, in seconds
-const clickAhead = 0.1;
+// How long before its time a sound is given to the sound card, in seconds
+const soundAhead = 0.1;
 // If a frame takes longer than this the music waits, for example while the page is hidden
 const longestFrame = 0.25;
 
@@ -80,6 +82,7 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
     {
         window.removeEventListener("resize", this.onResize);
         window.cancelAnimationFrame(this.animation);
+        this.props.sound.stop();
     }
 
     componentDidUpdate( prevProps: ScrollerProps )
@@ -89,20 +92,24 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
             // a new painter starts from the beginning
             this.scrollX = 0;
             this.time = null;
-            this.lastClick = -Infinity;
+            this.silence();
             this.reset();
         }
         else if (this.props.zoom !== prevProps.zoom)
         {
             this.reset(prevProps.zoom);
         }
+        if ((prevProps.playing && !this.props.playing) || (prevProps.playNotes && !this.props.playNotes))
+        {
+            this.silence();
+        }
     }
 
     private lastTime : number;
     // of the music, in crotchets; null until there is some
     private time : number | null = null;
-    // clicks have been given up to here
-    private lastClick = -Infinity;
+    // sounds have been given up to here
+    private lastSound = -Infinity;
     private animation = 0;
 
     private leftMargin: number = 10;
@@ -131,6 +138,13 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
         ctx.scale(scale, scale);
     }
 
+    // What was given but is not heard is given again when the music goes on
+    private silence = () : void =>
+    {
+        this.props.sound.stop();
+        this.lastSound = this.time === null ? -Infinity : this.time;
+    }
+
     private playX = () : number =>
     {
         return Math.min(playX, this.state.width * furthestPlay / this.props.zoom);
@@ -140,7 +154,7 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
     // now, elapsed: in seconds
     private advance = (now: number, elapsed: number) : number =>
     {
-        const { painter, playing, bpm, metronome, zoom } = this.props;
+        const { painter, playing, bpm, sound, metronome, playNotes, zoom } = this.props;
         const beatsPerSecond = bpm / 60;
         if (this.time === null)
         {
@@ -160,13 +174,19 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
 
         if (playing)
         {
-            const until = time + clickAhead * beatsPerSecond;
+            const until = time + soundAhead * beatsPerSecond;
+            const secondsAt = (beats: number) => now + (beats - time) / beatsPerSecond;
             if (metronome)
             {
-                painter.beatsBetween(this.lastClick, until)
-                    .forEach(beat => metronome.click(now + (beat.time - time) / beatsPerSecond, beat.accent));
+                painter.beatsBetween(this.lastSound, until)
+                    .forEach(beat => sound.click(secondsAt(beat.time), beat.accent));
             }
-            this.lastClick = Math.max(this.lastClick, until);
+            if (playNotes)
+            {
+                painter.notesBetween(this.lastSound, until)
+                    .forEach(note => sound.note(secondsAt(note.time), note.duration / beatsPerSecond, note.tone));
+            }
+            this.lastSound = Math.max(this.lastSound, until);
         }
         return (this.playX() - x) * zoom;
     }
@@ -286,7 +306,7 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
         <div ref={this.mainDiv} className="parentDiv" style={{height, backgroundColor: paper}}>
         {this.state && <canvas ref={this.canvas} className="scrollingDiv" style={{width, height}}
             width={Math.round(width * resolution)} height={Math.round(height * resolution)}/> }
-        {this.state && this.props.metronome && <div className="playMark" style={{left: this.playX() * this.props.zoom}}/>}
+        {this.state && (this.props.metronome || this.props.playNotes) && <div className="playMark" style={{left: this.playX() * this.props.zoom}}/>}
         <Clef ref={this.clef} zoom={this.props.zoom} height={height}/>
         </div>
         );

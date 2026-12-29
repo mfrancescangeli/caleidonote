@@ -1,7 +1,7 @@
 import Generator from "./Generator"
 import Symbol from "./PaintElements/Symbol"
 import Queue from "./Queue";
-import { Beat } from "./Timeline"
+import { Beat, SoundingNote } from "./Timeline"
 
 export class Fetcher 
 {
@@ -29,6 +29,11 @@ export class Fetcher
     takeBeats = () : Beat[] =>
     {
         return this.m_generator ? this.m_generator.takeBeats() : [];
+    }
+
+    takeNotes = () : SoundingNote[] =>
+    {
+        return this.m_generator ? this.m_generator.takeNotes() : [];
     }
 
     fetchSymbol = () : Symbol | undefined =>

@@ -1,4 +1,4 @@
-import { Beat } from './Timeline'
+import { Beat, SoundingNote } from './Timeline'
 
 
 interface Painter {
@@ -22,6 +22,9 @@ interface Painter {
 
     // only the ones already known: at least up to the next beat after the last positionAt
     beatsBetween(after: number, until: number): Beat[];
+
+    // the notes that start in this time, with all of their length
+    notesBetween(after: number, until: number): SoundingNote[];
 
     // paint background
     paintBackground(context: CanvasRenderingContext2D): void;

@@ -10,7 +10,7 @@ import PatternLibrary from './PatternLibrary';
 import Cheatsheet from './Cheatsheet';
 import CodeEditor from './CodeEditor';
 import ExercisePanel from './ExercisePanel';
-import Metronome from './Metronome';
+import Sound from './Sound';
 import { Exercise, exerciseScript, readExercise, writeExercise } from './exercise';
 import { theme } from './theme';
 import { insertSnippet, Snippet } from './insertSnippet';
@@ -25,7 +25,8 @@ type Mode = 'pattern' | 'script' | 'exercise';
 type AppState = {
     zoom: number,
     bpm: number,
-    metronomeOn: boolean,
+    metronome: boolean,
+    playNotes: boolean,
     playing: boolean,
     patternText: string,
     patternError: ParseError | null,
@@ -43,7 +44,7 @@ class App extends React.Component<{},AppState>
     private patternBox = React.createRef<HTMLTextAreaElement>();
     private cursorPlaced = false;
     private runner: ScriptRunner | null = null;
-    private metronome = new Metronome();
+    private sound = new Sound();
 
     constructor(props: any)
     {
@@ -52,7 +53,8 @@ class App extends React.Component<{},AppState>
         {
             zoom: 1,
             bpm: 50,
-            metronomeOn: false,
+            metronome: false,
+            playNotes: false,
             playing: true,
             painter: null,
             showSyntax: false,
@@ -176,8 +178,13 @@ class App extends React.Component<{},AppState>
     };
 
     private onMetronomeChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-        this.metronome.start();
-        this.setState({ metronomeOn: event.target.checked });
+        this.sound.start();
+        this.setState({ metronome: event.target.checked });
+    };
+
+    private onPlayNotesChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+        this.sound.start();
+        this.setState({ playNotes: event.target.checked });
     };
 
     private onZoomChange = (event:any, value:number) => {
@@ -264,16 +271,21 @@ class App extends React.Component<{},AppState>
                 <div className="controls">
                     <Button variant="contained" color="primary" onClick={this.onTogglePlay} aria-label={this.state.playing?"Pause":"Play"}>{this.state.playing?<FaPause/>:<FaPlay/>}</Button>
                     <FormControlLabel
-                        className="metronome"
-                        control={<Checkbox color="primary" checked={this.state.metronomeOn} onChange={this.onMetronomeChange}/>}
+                        className="soundOption"
+                        control={<Checkbox color="primary" checked={this.state.metronome} onChange={this.onMetronomeChange}/>}
                         label="Metronome"
+                    />
+                    <FormControlLabel
+                        className="soundOption"
+                        control={<Checkbox color="primary" checked={this.state.playNotes} onChange={this.onPlayNotesChange}/>}
+                        label="Play notes"
                     />
                     <SimpleSlider name="Speed" min={20} max={240} step={1} value={this.state.bpm} shown={`${this.state.bpm} BPM`} onChange={this.onBpmChange}/>
                     <SimpleSlider name="Zoom" min={0.1} max={3} value={this.state.zoom} onChange={this.onZoomChange}/>
                 </div>
                 {/* below the sliders: its height follows the zoom, and would move them during a drag */}
                 {painter && <Scroller zoom={this.state.zoom} bpm={this.state.bpm} playing={this.state.playing} painter={painter}
-                    metronome={this.state.metronomeOn ? this.metronome : null}/>}
+                    sound={this.sound} metronome={this.state.metronome} playNotes={this.state.playNotes}/>}
                 <div className="editorBar">
                     {modeButton('Pattern', 'pattern', this.showPattern)}
                     {modeButton('Script', 'script', this.showScript)}

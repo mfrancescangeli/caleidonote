@@ -1,5 +1,5 @@
 import Symbol from "./PaintElements/Symbol"
-import { Beat } from "./Timeline"
+import { Beat, SoundingNote } from "./Timeline"
 
 export interface Generator
 {
@@ -7,6 +7,8 @@ export interface Generator
     fetchSymbol:()=>{s: Symbol, linkedToPrevious: boolean} | undefined;
     // the beats of what has been laid out since the last call. They can be ahead of the symbols
     takeBeats:()=>Beat[];
+    // the same for the notes to be heard. An open one is changed later, when the next one is laid out
+    takeNotes:()=>SoundingNote[];
     getBackgroundSymbols:()=>Symbol[];
     applyOffset:(offset: number)=>void;
 }

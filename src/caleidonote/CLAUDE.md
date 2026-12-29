@@ -2,7 +2,8 @@
 
 A React/TypeScript canvas app that shows an endless, right-to-left scrolling score. A small lick
 is repeated over and over, transposed to different keys, for practice. The lick and how it moves are
-typed as text; see `pattern/README.md` for the notation. The only sound is an optional metronome.
+typed as text; see `pattern/README.md` for the notation. It can also play the notes, and a
+metronome.
 
 ## Running
 
@@ -34,8 +35,8 @@ fetches one more Symbol. Generators are lazy `function*`s, so infinite loops are
 
 Time is in crotchets. PatternGenerator also gives the x of each beat (`takeBeats`), and `Timeline` turns the
 time into a position: every beat gets to the play mark exactly on time, and the speed changes smoothly in between,
-since notes are not spaced in proportion to their length. Scroller moves the time on by the BPM, and gives clicks
-to the metronome a little ahead.
+since notes are not spaced in proportion to their length. Scroller moves the time on by the BPM, and gives the
+clicks and notes (`takeNotes`) to `Sound` a little ahead.
 
 ## Files
 
@@ -60,7 +61,7 @@ to the metronome a little ahead.
 | `Clef.tsx` | Treble clef and current key signature, fixed on top of the sliding canvas. Scroller tells it every frame which signature is passing |
 | `spacing.ts` | Length of a note, and room given to it |
 | `Timeline.ts` | From time to position in the score, beat by beat |
-| `Metronome.ts` | The clicks, with Web Audio |
+| `Sound.ts` | The metronome and the notes, with Web Audio |
 | `Queue.tsx` | Fixed-size ring buffer; does not check for overflow |
 | `pattern/` | Text notation for patterns: parser and note generator, no drawing. See `pattern/README.md` |
 | `PaintElements/glyphs.ts` | Outlines of the music symbols, from the font Bravura (OFL licence, in `public/`). `drawGlyph` in `DrawUtils.tsx` draws them |
