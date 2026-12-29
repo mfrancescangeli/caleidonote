@@ -1,5 +1,6 @@
 import Painter from './Painter'
 import Symbol from './PaintElements/Symbol';
+import Signature from './PaintElements/Signature';
 import Queue from './Queue';
 import Generator from './Generator';
 import Fetcher from './Fetcher';
@@ -13,6 +14,8 @@ class PainterNote implements Painter
     backgroundElements = new Array<Symbol>(10);
     elementList: Queue<Symbol> = new Queue<Symbol>(5000);
     lastElementDrawn: number = 0;
+    // the last one that went out of sight
+    private pastSignature = 0;
 
     fetcher = new Fetcher();
 
@@ -46,6 +49,10 @@ class PainterNote implements Painter
             let f = this.elementList.front();
             if (f && f.centerX+f.bb.right() < upToX)
             {
+                if (f instanceof Signature)
+                {
+                    this.pastSignature = f.signature;
+                }
                 this.elementList.popFront();
             }
             else
@@ -53,6 +60,27 @@ class PainterNote implements Painter
                 break;
             }
         }        
+    }
+
+    signatureAt = (x: number): { signature: number, nextX: number } =>
+    {
+        let signature = this.pastSignature;
+        let nextX = Infinity;
+        this.elementList.forEach(s =>
+        {
+            if (s instanceof Signature && nextX === Infinity)
+            {
+                if (s.centerX <= x)
+                {
+                    signature = s.signature;
+                }
+                else
+                {
+                    nextX = s.centerX;
+                }
+            }
+        });
+        return { signature, nextX };
     }
 
     // apply new offset to the graphics stuff and return the new rightmost coordinate (in canvas X)

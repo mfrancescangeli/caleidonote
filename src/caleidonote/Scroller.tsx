@@ -1,7 +1,7 @@
 import * as React from 'react';
 import './App.css'
 import Painter from './Painter'
-import Clef from './Clef'
+import Clef, { signatureX } from './Clef'
 
 type ScrollerProps =
 {
@@ -30,6 +30,7 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
 {
     mainDiv : React.RefObject<HTMLDivElement>;
     canvas : React.RefObject<HTMLCanvasElement>;
+    clef = React.createRef<Clef>();
 
     constructor(props : any)
     {
@@ -190,6 +191,15 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
             }
         }
 
+        const clef = this.clef.current;
+        if (clef && this.props.painter)
+        {
+            // the canvas has slid by this much, in score units
+            const offset = this.scrollX / zoom;
+            const { signature, nextX } = this.props.painter.signatureAt(signatureX - offset);
+            clef.show(signature, nextX + offset);
+        }
+
         if (this.scrollX < -rightWindow)
         {
             this.toReset = true;
@@ -206,7 +216,7 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
         <div ref={this.mainDiv} className="parentDiv" style={{height}}>
         {this.state && <canvas ref={this.canvas} className="scrollingDiv" style={{width, height}}
             width={Math.round(width * resolution)} height={Math.round(height * resolution)}/> }
-        <Clef zoom={this.props.zoom} height={height}/>
+        <Clef ref={this.clef} zoom={this.props.zoom} height={height}/>
         </div>
         );
     }

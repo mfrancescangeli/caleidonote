@@ -9,6 +9,9 @@ interface Painter {
     // apply new offset to the graphics stuff and return the new rightmost coordinate (in canvas X)
     applyOffset(offset: number, context: CanvasRenderingContext2D): number;
 
+    // the key signature valid at x, and where the next one starts, or Infinity (in canvas X)
+    signatureAt(x: number): { signature: number, nextX: number };
+
     // paint background
     paintBackground(context: CanvasRenderingContext2D): void;
 }

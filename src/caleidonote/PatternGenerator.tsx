@@ -27,6 +27,7 @@ export class PatternGenerator implements Generator
     private nextChordX = 0;
     // the last sharp or flat of each degree in the current bar
     private altInBar: { [degree: number]: number } = {};
+    // the last key signature written; at the beginning there is none, as in C major
     private signature = 0;
 
     constructor(pattern: Pattern, random?: Random)
@@ -80,8 +81,8 @@ export class PatternGenerator implements Generator
             this.altInBar = {};
         }
 
-        // C major has nothing to write, unless there are sharps or flats to cancel
-        if (signature !== null && (signature !== 0 || this.signature !== 0))
+        // the current one stays next to the clef, so only changes are written
+        if (signature !== null && signature !== this.signature)
         {
             symbols.push(creator.createSignature(signature, this.signature));
             this.signature = signature;

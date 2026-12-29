@@ -6,6 +6,7 @@ import BeamUnderBeam from './PaintElements/BeamUnderBeam';
 import Chord from './PaintElements/Chord';
 import NPlet from './PaintElements/NPlet';
 import Note from './PaintElements/Note';
+import PainterNote from './PainterNote';
 import Rest from './PaintElements/Rest';
 import Signature from './PaintElements/Signature';
 import Tie from './PaintElements/Tie';
@@ -225,13 +226,37 @@ describe('key signature', () =>
         expect(signs('key: D\nE4 B E', 3)).toBe('^^^');
     });
 
-    it('is drawn at every repetition, and cancelled by naturals', () =>
+    it('is drawn when it changes, and cancelled by naturals', () =>
     {
         const drawn = signatures('signature: C\ntranspose: 0 3 0 7\nC4 D |', 40).slice(0, 5);
-        expect(drawn.map(s => [s.glyph, s.pitches.length])).toEqual([
+        expect(drawn.map(s => [s.glyph, s.signs.length])).toEqual([
             ['accidentalFlat', 3], ['accidentalNatural', 3], ['accidentalSharp', 1], ['accidentalNatural', 1], ['accidentalFlat', 3]]);
-        expect(drawn[0].pitches).toEqual([6, 9, 5]);
-        expect(drawn[2].pitches).toEqual([10]);
+        // B, E and A flat, F sharp
+        expect(drawn[0].signs.map(s => s.y)).toEqual([0, -1.5, 0.5]);
+        expect(drawn[2].signs.map(s => s.y)).toEqual([-2]);
+        expect(signatures('signature: F\nC4 D |').length).toBe(1);
+        expect(signatures('signature: C\nC4 D |').length).toBe(0);
+    });
+
+    it('stays known after it has gone out of sight', () =>
+    {
+        const painter = new PainterNote(generator('signature: C\ntranspose: 3 0 7\nC4 D |'));
+        for (let i = 0; i < 40; ++i)
+        {
+            painter.fetchSymbol();
+        }
+        const found = [];
+        painter.elementList.forEach(s => s instanceof Signature && found.push(s));
+        const [flats, naturals, sharp] = found.map(s => s.centerX);
+        expect(painter.signatureAt(flats - 1)).toEqual({ signature: 0, nextX: flats });
+        expect(painter.signatureAt(flats)).toEqual({ signature: -3, nextX: naturals });
+        expect(painter.signatureAt(naturals)).toEqual({ signature: 0, nextX: sharp });
+
+        // the flats are dropped, and the canvas is reset
+        painter.unpaint(naturals - 5);
+        painter.applyOffset(-naturals);
+        expect(painter.signatureAt(-1)).toEqual({ signature: -3, nextX: 0 });
+        expect(painter.signatureAt(0).signature).toBe(0);
     });
 
     it('leaves signs only on notes outside the key, until the bar line', () =>

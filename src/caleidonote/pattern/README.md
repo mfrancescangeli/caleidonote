@@ -72,7 +72,8 @@ Without `signature:` none is drawn, and every sharp and flat is written next to 
 
 `signature:` says which major or minor key the lick is written in (not the one it is moved to).
 The signature then moves with the notes, through `key`, `mode` and `transpose`, and is drawn at the
-start of every repetition; naturals cancel the last one when going to C major. Only notes outside
+start of a repetition when it changes; naturals cancel the last one when going to C major. The
+current one stays next to the clef. Only notes outside
 the key get a sign, which holds until the bar line, the next signature, or the end of the
 repetition if there are no bar lines.
 

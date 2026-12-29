@@ -48,7 +48,7 @@ fetches one more Symbol. Generators are lazy `function*`s, so infinite loops are
 | `Fetcher.tsx` | Look-ahead buffer between generator and painter |
 | `Painter.tsx`, `PainterNote.tsx` | Painter interface and its implementation |
 | `Scroller.tsx` | Animation and canvas |
-| `Clef.tsx` | Treble clef, fixed on top of the sliding canvas |
+| `Clef.tsx` | Treble clef and current key signature, fixed on top of the sliding canvas. Scroller tells it every frame which signature is passing |
 | `spacing.ts` | Room given to a note, from its length |
 | `Queue.tsx` | Fixed-size ring buffer; does not check for overflow |
 | `pattern/` | Text notation for patterns: parser and note generator, no drawing. See `pattern/README.md` |
