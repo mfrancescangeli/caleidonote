@@ -1,3 +1,5 @@
+import { Beat } from './Timeline'
+
 
 interface Painter {
     //paint new elements and return the rightmost coordinate (in canvas X), or null if there is nothing to paint yet
@@ -11,6 +13,15 @@ interface Painter {
 
     // the key signature valid at x, and where the next one starts, or Infinity (in canvas X)
     signatureAt(x: number): { signature: number, nextX: number };
+
+    // where the music is at some time, in crotchets (in canvas X), or null if it is not ready yet
+    positionAt(time: number): number | null;
+
+    // the time to start from for the music to be at x, or null if it is not ready yet
+    startAt(x: number): number | null;
+
+    // only the ones already known: at least up to the next beat after the last positionAt
+    beatsBetween(after: number, until: number): Beat[];
 
     // paint background
     paintBackground(context: CanvasRenderingContext2D): void;

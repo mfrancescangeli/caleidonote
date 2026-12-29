@@ -1,13 +1,15 @@
 import * as React from 'react';
 import './App.css'
 import Painter from './Painter'
+import Metronome from './Metronome'
 import { ink, paper } from './theme'
 import Clef, { signatureX, staffPosition } from './Clef'
 
 type ScrollerProps =
 {
     zoom: number,
-    speed: number,
+    bpm: number,                    // crotchets in a minute
+    metronome: Metronome | null,    // null if it is off
     playing: boolean,
     painter: Painter
 }
@@ -26,6 +28,16 @@ const maxPixels = 16384;
 
 // enough for the staff, ledger lines and, above them, chord names at zoom 1
 const baseHeight = 220;
+
+// Notes are played when they get here, in score units: right after the longest key signature
+const playX = 140;
+// or further left, if the screen is too narrow
+const furthestPlay = 0.6;
+
+// How long before its time a click is given to the sound card, in seconds
+const clickAhead = 0.1;
+// If a frame takes longer than this the music waits, for example while the page is hidden
+const longestFrame = 0.25;
 
 export class Scroller extends React.Component<ScrollerProps, ScrollerState>
 {
@@ -76,6 +88,8 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
         {
             // a new painter starts from the beginning
             this.scrollX = 0;
+            this.time = null;
+            this.lastClick = -Infinity;
             this.reset();
         }
         else if (this.props.zoom !== prevProps.zoom)
@@ -85,6 +99,10 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
     }
 
     private lastTime : number;
+    // of the music, in crotchets; null until there is some
+    private time : number | null = null;
+    // clicks have been given up to here
+    private lastClick = -Infinity;
     private animation = 0;
 
     private leftMargin: number = 10;
@@ -111,6 +129,46 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
         const scale = this.props.zoom * this.state.resolution;
         ctx.translate(0, ctx.canvas.height * staffPosition);
         ctx.scale(scale, scale);
+    }
+
+    private playX = () : number =>
+    {
+        return Math.min(playX, this.state.width * furthestPlay / this.props.zoom);
+    }
+
+    // Moves the music on, and gives where the canvas has to be. It waits if the music is not ready.
+    // now, elapsed: in seconds
+    private advance = (now: number, elapsed: number) : number =>
+    {
+        const { painter, playing, bpm, metronome, zoom } = this.props;
+        const beatsPerSecond = bpm / 60;
+        if (this.time === null)
+        {
+            this.time = painter.startAt(this.playX());
+        }
+        if (this.time === null)
+        {
+            return this.scrollX;
+        }
+        const time = this.time + (playing ? Math.min(elapsed, longestFrame) * beatsPerSecond : 0);
+        const x = painter.positionAt(time);
+        if (x === null)
+        {
+            return this.scrollX;
+        }
+        this.time = time;
+
+        if (playing)
+        {
+            const until = time + clickAhead * beatsPerSecond;
+            if (metronome)
+            {
+                painter.beatsBetween(this.lastClick, until)
+                    .forEach(beat => metronome.click(now + (beat.time - time) / beatsPerSecond, beat.accent));
+            }
+            this.lastClick = Math.max(this.lastClick, until);
+        }
+        return (this.playX() - x) * zoom;
     }
 
     // The score area grows when zooming in, so that nothing is cut off
@@ -168,15 +226,18 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
 
         var elapsedtime = (time - this.lastTime)/1000.0;
         this.lastTime = time;
-        var scrollamount = this.props.playing ? this.props.speed * elapsedtime : 0;
         
         let rightWindow = this.state.width + this.rightMargin;
-       
+
         let zoom = this.props.zoom;
         //scroll the canvas, so there is no need to redraw the notes
-        this.scrollX -= scrollamount * zoom;
+        if (this.state && this.props.painter)
+        {
+            this.scrollX = this.advance(time/1000, elapsedtime);
+        }
 
-        if (this.toReset )
+        // there is nothing on the left of the canvas
+        if (this.toReset || this.scrollX > 0)
         {
             this.toReset = false;
             this.reset();
@@ -225,6 +286,7 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
         <div ref={this.mainDiv} className="parentDiv" style={{height, backgroundColor: paper}}>
         {this.state && <canvas ref={this.canvas} className="scrollingDiv" style={{width, height}}
             width={Math.round(width * resolution)} height={Math.round(height * resolution)}/> }
+        {this.state && this.props.metronome && <div className="playMark" style={{left: this.playX() * this.props.zoom}}/>}
         <Clef ref={this.clef} zoom={this.props.zoom} height={height}/>
         </div>
         );

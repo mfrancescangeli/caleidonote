@@ -4,6 +4,7 @@ import { repetitions, run } from './runForTests';
 import PatternGenerator from '../PatternGenerator';
 import TimeSignature from '../PaintElements/TimeSignature';
 import Bar from '../PaintElements/Bar';
+import Tie from '../PaintElements/Tie';
 import { scriptExamples } from '../savedPatterns';
 import { scriptCheatsheet } from '../syntaxExamples';
 
@@ -50,6 +51,9 @@ describe('writing bars', () =>
         // tied by hand
         ['x4-x1x3 x8', '4/4', '4- 1 3 8'],
         ['(3x2xx-x4 x8', '4/4', '2 2 2- 4 8'],
+        // rests in triplets
+        ['(3x2zx x4 (3z4xx', '4/4', '2 r2 2 4 r4 4 4'],
+        ['z4 (3zzx z2 x8', '4/4', 'r4 r1 r1 1 r2 8'],
     ].forEach(([rhythm, meter, expected]) =>
         it(`${rhythm} in ${meter}`, () => expect(bar(rhythm, meter)).toBe(expected)));
 
@@ -68,7 +72,7 @@ describe('writing bars', () =>
         {
             const [count, unit] = meter.split('/').map(Number);
             repetitions(`set({ meter: '${meter}' });
-                bar(fillBar(['x1', 'x2', 'x3', 'x5', 'x7', 'z1', 'z3', 'x/x', '(3x2xx', '(3x1xx']))`)
+                bar(fillBar(['x1', 'x2', 'x3', 'x5', 'x7', 'z1', 'z3', 'x/x', '(3x2xx', '(3x1xx', '(3x2zx', 'x2-', '(3z2zx-']))`)
                 .forEach(({ items }) => expect(total(items)).toBeCloseTo(count * 64 / unit));
         });
     });
@@ -158,6 +162,73 @@ describe('scripts', () =>
         expect(drawn(Bar).length).toBe(3);
         ready.push(...repetitions("bar('x16')").slice(0, 1));
         expect(generator.fetchSymbol()).toBeTruthy();
+    });
+});
+
+describe('ties over the bar line', () =>
+{
+    const notes = items => items.filter(i => i.kind === 'note').map(i => 'CDEFGAB'[i.degree % 7] + (i.tied ? '-' : '')).join(' ');
+    const bars = (code, n) => repetitions(code).slice(0, n).map(r => notes(r.items));
+
+    it('hold the last note, and do not take another one from the list', () =>
+    {
+        expect(bars("bar('x8 x8-', 'C D'); bar('x4 x12', 'E F')", 3)).toEqual(['C D-', 'D E', 'C D-']);
+        expect(bars("bar('x8 x8', 'C D', { tie: true }); bar('x8 z8', 'E', { tie: true })", 3)).toEqual(['C D-', 'D', 'C D-']);
+        expect(bars("bar('x16-', 'C')", 3)).toEqual(['C-', 'C-', 'C-']);
+    });
+
+    it('let fillBar start with a note, and tie to one', () =>
+    {
+        const { items, error } = run("forever(() => bar(fillBar('x4 z4 x2- z2x (3z2xx-'), 'C D E', { tie: chance(0.5) }))");
+        expect(error).toBe(undefined);
+        const events = [].concat(...items.map(i => i.events));
+        expect(events.filter(e => e.tied).length).toBeGreaterThan(50);
+        events.slice(1).forEach((e, i) => events[i].tied && expect([e.rest, e.note]).toEqual([false, events[i].note]));
+    });
+
+    [
+        ["bar('x16-'); bar('z4 x12')", 'cannot start with a rest'],
+        ["bar('x16-'); play('C')", 'must lead to another bar'],
+        ["bar('x16-'); bar('x16', 'C', { transpose: 2 })", 'needs the same transpose'],
+        ["bar('x4- z12')", 'not to a rest'],
+    ].forEach(([code, message]) =>
+        it(`explains what is wrong in ${code}`, () => expect(run(code).error.message).toContain(message)));
+
+    const symbolsOf = (code, count) =>
+    {
+        const ready = repetitions(code);
+        const generator = new PatternGenerator(() => ready.shift());
+        return { generator, symbols: Array.from({ length: count }, () => generator.fetchSymbol().s) };
+    };
+    const left = s => s.centerX + s.bb.left();
+
+    it('are drawn from one bar to the next, in order from left to right', () =>
+    {
+        const { symbols } = symbolsOf("forever(() => bar(fillBar('x2x x4 (3x2zx x3x1'), line(() => randomChord()), { tie: chance(0.7) }))", 700);
+        symbols.slice(1).forEach((s, i) => expect(left(s)).toBeGreaterThanOrEqual(left(symbols[i])));
+        const crossing = symbols.filter(s => s instanceof Tie && symbols.some(b => b instanceof Bar
+            && b.centerX > s.centerX && b.centerX < s.centerX + s.dX));
+        expect(crossing.length).toBeGreaterThan(10);
+    });
+
+    it('also if every bar has one', () =>
+    {
+        const { symbols } = symbolsOf("bar('x16-', 'C')", 100);
+        expect(symbols.filter(s => s instanceof Tie).length).toBeGreaterThan(30);
+    });
+
+    it('stay between their notes when the canvas is reset', () =>
+    {
+        const code = "bar('x4 x4 x4 x4-', 'C D E F')";
+        for (let before = 1; before < 14; ++before)
+        {
+            const still = symbolsOf(code, 40).symbols.slice(before).map(s => s.centerX - 500);
+            const { generator, symbols } = symbolsOf(code, before);
+            // as the painter does with what it already has
+            symbols.forEach(s => { s.centerX -= 500; });
+            generator.applyOffset(-500);
+            still.forEach(x => expect(generator.fetchSymbol().s.centerX).toBeCloseTo(x));
+        }
     });
 });
 

@@ -8,7 +8,8 @@ const ticksPerWhole = 64;
 const quarter = 16;
 
 type Event = { ticks: number, tuplet: Tuplet | null };
-// What happens in a bar, one thing after the other. ticks are the written ones, before the tuplet
+// What happens in a bar, one thing after the other. ticks are the written ones, before the tuplet.
+// The last note can be tied to the next bar
 export type BarEvent = Event & ({ rest: true } | { rest: false, pitch: Pitch, tied: boolean });
 
 // A chord name, and where it goes
@@ -172,13 +173,20 @@ export function writeBar(events: BarEvent[], meter: Meter, chords: BarChord[] = 
                 tupletStart = at;
             }
             const length = written(event.ticks);
-            if (!length || event.rest)
+            if (!length)
             {
                 throw new Error('A tuplet has a length that cannot be written as one note');
             }
             writeChords();
             // all of its notes stay together
-            addNote(event.pitch, length, event.tied, beatAt(tupletStart), tuplet);
+            if (event.rest)
+            {
+                items.push({ kind: 'rest', ...length, tuplet });
+            }
+            else
+            {
+                addNote(event.pitch, length, event.tied, beatAt(tupletStart), tuplet);
+            }
             at += event.ticks * tupletRatio(tuplet.size);
             return;
         }

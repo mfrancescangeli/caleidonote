@@ -1,6 +1,7 @@
 import Generator from "./Generator"
 import Symbol from "./PaintElements/Symbol"
 import Queue from "./Queue";
+import { Beat } from "./Timeline"
 
 export class Fetcher 
 {
@@ -25,6 +26,11 @@ export class Fetcher
         }
     }
     
+    takeBeats = () : Beat[] =>
+    {
+        return this.m_generator ? this.m_generator.takeBeats() : [];
+    }
+
     fetchSymbol = () : Symbol | undefined =>
     {
         if (this.m_buffer.size() <= 1)

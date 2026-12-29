@@ -16,8 +16,8 @@ export const cheatsheet: Section[] =
             entry('notes', ['C', 'c'], 'middle C, and an octave higher'),
             entry('notes', ['C,', "c'"], 'further octaves down and up'),
             entry('notes', ['^F', '_B'], 'sharp, flat'),
-            entry('notes', ['(3CDE'], 'triplet; any number from 2 to 9'),
-            entry('notes', ['C-C'], 'tie'),
+            entry('notes', ['(3CDE', '(3CzE'], 'triplet, also with rests; any number from 2 to 9'),
+            entry('notes', ['C-C'], 'tie; it can go over a bar line'),
             entry('notes', ['CD EF'], 'a space breaks the beam'),
             entry('notes', ['|', '||', '|]'], 'bar line: single, double, final'),
         ]
@@ -115,6 +115,13 @@ export const scriptCheatsheet: Section[] =
             entry('code', ['random(1, 4)'], 'a whole number, from 1 to 4'),
             entry('code', ['chance(0.25)'], 'true one time out of four'),
             entry('code', ["shuffle('C D E')"], 'all of them, in a new order'),
+        ]
+    },
+    {
+        title: 'Over the bar line',
+        entries: [
+            entry('code', ["bar('x4 x4 x4 x4-', 'C D E F');"], 'ties the last note to the first of the next bar'),
+            entry('code', ["forever(() => bar(fillBar('x2x x4 x3x1'), 'C D E F G', { tie: chance(0.4) }));"], 'ties some of the bars'),
         ]
     },
     {

@@ -30,9 +30,9 @@ export type NoteItem = Timed & Pitch &
     kind: 'note',
     beam: number,           // notes with the same number share a beam
     tuplet: Tuplet | null,
-    tied: boolean           // tied to the next note
+    tied: boolean           // tied to the next note, which can be in the next repetition
 };
-export type RestItem = Timed & { kind: 'rest' };
+export type RestItem = Timed & { kind: 'rest', tuplet?: Tuplet };
 export type BarStyle = '|' | '||' | '|]';
 export type BarItem = { kind: 'bar', style: BarStyle };
 export type ChordItem = Pitch & { kind: 'chord', type: ChordType };

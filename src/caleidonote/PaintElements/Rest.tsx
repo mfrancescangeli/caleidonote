@@ -18,13 +18,15 @@ class Rest extends Symbol
 {
     dots :number = 0;
     private glyph: GlyphName;
+    private usualY: number;
 
     constructor(power: number, cursor: number, context: NotePaintContext)
     {
         super(cursor, context);
         this.glyph = rests[power];
         // the whole rest hangs from the second line, all others are placed from the middle one
-        this.centerY = power === 0 ? -context.space : 0;
+        this.usualY = power === 0 ? -context.space : 0;
+        this.centerY = this.usualY;
         const box = DrawUtils.glyphBox(this.glyph);
         this.bb.x = -box.right/2 * context.space;
         this.bb.w = box.right * context.space;
@@ -36,7 +38,7 @@ class Rest extends Symbol
     {
         const { space } = this.context;
         DrawUtils.drawGlyph(ctx, this.glyph, this.centerX + this.bb.left(), this.centerY, space);
-        DrawUtils.drawDots(ctx, this.dots, this.centerX + this.bb.right(), 0, true, space);
+        DrawUtils.drawDots(ctx, this.dots, this.centerX + this.bb.right(), this.centerY - this.usualY, true, space);
     }
 };
 

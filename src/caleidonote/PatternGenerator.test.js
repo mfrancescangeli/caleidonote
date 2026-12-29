@@ -72,6 +72,36 @@ it('writes the number of a tuplet above its notes', () =>
     });
 });
 
+it('writes the number of a tuplet clear of sharps and flats', () =>
+{
+    ['(3z2_gd', '(3z2^fg', '(3d2_gd'].forEach(text =>
+    {
+        const symbols = fetch(generator(text), 5);
+        const number = symbols.find(s => s instanceof NPlet);
+        symbols.filter(s => s instanceof Note && s.signLeft() !== null)
+            .forEach(note => expect(number.centerY + number.line.getY(note.centerX - number.centerX)).toBeLessThan(note.centerY - 25));
+    });
+});
+
+it('counts the rests of a tuplet, and keeps them clear of its beam', () =>
+{
+    ['(3C2zE', "(3c'2za'", '(3C1zE', '(3B2zB', '(3z2CD', '(3C4zE', '(3C2Dz'].forEach(text =>
+    {
+        const symbols = fetch(generator(text), 5 - (/4/.test(text) ? 1 : 0) + (/1/.test(text) ? 1 : 0));
+        const number = symbols.find(s => s instanceof NPlet);
+        expect(number.notes.length).toBe(3);
+        // a beam from the first to the last is enough to see them
+        expect(number.bracket).toBe(/[z4].*4|^\(3z|z$|4/.test(text));
+        const beam = symbols.find(s => s instanceof Beam);
+        const rest = symbols.find(s => s instanceof Rest);
+        if (beam && Math.abs(rest.centerX - beam.centerX) < beam.bb.w/2)
+        {
+            const y = beam.centerY + beam.line.getY(rest.centerX - beam.centerX);
+            expect(beam.barAbove ? rest.centerY + rest.bb.top() - y : y - rest.centerY - rest.bb.bottom()).toBeGreaterThan(3);
+        }
+    });
+});
+
 it('does not repeat the sharp or flat of a tied note', () =>
 {
     const alts = fetch(generator('_A4-_A4-_A4 _A4'), 6).filter(s => s instanceof Note).map(n => n.alt);

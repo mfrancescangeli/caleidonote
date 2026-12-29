@@ -13,16 +13,17 @@ const bracketWidth = 0.16;
 const digitHeight = 1.5;
 const digitMargin = 0.4;        // between the bracket and the number
 const halfNote = 0.6;
+const signHeight = 1.8;         // of a flat, from the middle of its note
 
-// The number of a tuplet, above its notes. All of the notes have to be passed.
+// The number of a tuplet, above its notes and rests. All of them have to be passed.
 // The bracket is for the ones that are not joined by a beam of their own
 class NPlet extends Symbol
 {
-    notes :Note[];
+    notes :Symbol[];
     bracket :boolean;
     line :Line;         // relative to the centre
 
-    constructor(notes :Note[], context :NotePaintContext, bracket = false)
+    constructor(notes :Symbol[], context :NotePaintContext, bracket = false)
     {
         super(0, context);
         this.notes = notes;
@@ -31,7 +32,8 @@ class NPlet extends Symbol
         const { space } = context;
         const first = notes[0];
         const last = notes[notes.length-1];
-        const top = (note: Note) => note.centerY + note.bb.top();
+        const top = (note: Symbol) => note.centerY + Math.min(note.bb.top(),
+            note instanceof Note && note.signLeft() !== null ? -signHeight * space : 0);
         const limit = maxRise * space;
         const width = Math.max(last.centerX - first.centerX, 1);
         const rise = top(last) - top(first);

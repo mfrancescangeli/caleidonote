@@ -56,6 +56,15 @@
     flex: none;
     margin-right: 16px;
 }
+/* the same width for any number, so that the slider does not move */
+.slider > output
+{
+    flex: none;
+    width: 64px;
+    margin-left: 16px;
+    color: #f1ece2;
+    font-variant-numeric: tabular-nums;
+}
 
 @media (max-width: 600px)
 {
@@ -69,6 +78,11 @@
     {
         width: 48px;
     }
+}
+
+.metronome
+{
+    margin-left: 8px !important;
 }
 
 .parentDiv
@@ -87,6 +101,34 @@
 .scrollingDiv
 {
     position: relative;
+}
+
+/* where the notes are at each click of the metronome: a small triangle at the top and one at the bottom */
+.playMark
+{
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    pointer-events: none;
+}
+.playMark::before, .playMark::after
+{
+    content: "";
+    position: absolute;
+    left: -6px;
+    border: 6px solid transparent;
+}
+.playMark::before
+{
+    top: 0;
+    border-top: 8px solid #d95432;
+    border-bottom: 0;
+}
+.playMark::after
+{
+    bottom: 0;
+    border-bottom: 8px solid #d95432;
+    border-top: 0;
 }
 
 .editorBar

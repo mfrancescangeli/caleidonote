@@ -76,6 +76,13 @@ describe('lick', () =>
         expect(beams[1]).not.toBe(beams[2]);
     });
 
+    it('counts rests in tuplets', () =>
+    {
+        const { lick } = parse('(3C2zD z');
+        expect(lick.map(i => i.kind)).toEqual(['note', 'rest', 'note', 'rest']);
+        expect(lick.map(i => i.tuplet ? i.tuplet.size : null)).toEqual([3, 3, 3, null]);
+    });
+
     it('reads tuplets and ties', () =>
     {
         const lick = parse('(3CDE F-F').lick;
@@ -243,7 +250,8 @@ describe('errors', () =>
         ['C0', 1, 1, 'cannot be written'],
         ['C/0', 1, 1, 'cannot be written'],
         ['(3CD', 1, 5, '1 more note'],
-        ['(3CzD', 1, 4, 'Rests inside'],
+        ['(3Cz', 1, 5, '1 more note(s) or rest(s)'],
+        ['C-(3zCD', 1, 5, 'must lead to the same note'],
         ['(3CD|E', 1, 5, 'inside a tuplet'],
         ['||', 1, 3, 'no notes'],
         ['C-D', 1, 3, 'same note'],

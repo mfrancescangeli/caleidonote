@@ -1,4 +1,4 @@
-import { noteSpacing } from './spacing';
+import { duration, noteSpacing } from './spacing';
 
 it('gives longer notes more room, but not in proportion', () =>
 {
@@ -6,8 +6,8 @@ it('gives longer notes more room, but not in proportion', () =>
     expect(spaces[0]).toBe(3);
     spaces.slice(1).forEach((s, i) =>
     {
-        expect(s).toBeGreaterThan(spaces[i] * 1.2);
-        expect(s).toBeLessThan(spaces[i] * 1.6);
+        expect(s).toBeGreaterThan(spaces[i] * 1.5);
+        expect(s).toBeLessThan(spaces[i] * 1.9);
     });
 });
 
@@ -21,4 +21,10 @@ it('counts dots and tuplets', () =>
 it('never puts notes on top of each other', () =>
 {
     expect(noteSpacing(64, 0)).toBeGreaterThan(2);
+});
+
+it('knows how long notes are, in crotchets', () =>
+{
+    expect([duration(4, 0), duration(1, 0), duration(8, 1), duration(16, 0)]).toEqual([1, 4, 0.75, 0.25]);
+    expect(duration(8, 0, { id: 1, size: 3 })).toBeCloseTo(1/3);
 });

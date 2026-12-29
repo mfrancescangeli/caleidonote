@@ -13,7 +13,7 @@ export const levels: { [level in Level]: Description } =
 {
     rhythm: {
         name: 'Rhythm',
-        about: ['crotchets and minims', 'quavers', 'dotted crotchets and rests', 'semiquavers and triplets', 'syncopation, across the beats'],
+        about: ['crotchets and minims', 'quavers', 'dotted crotchets and rests', 'semiquavers and triplets', 'syncopation, across the beats and the bar line'],
     },
     notes: {
         name: 'Notes',
@@ -36,8 +36,10 @@ const rhythms = [
     "{ 'x2x': 3, 'x4': 3, 'x8': 1 }",
     "{ 'x2x': 4, 'x4': 2, 'x6x2': 2, 'z2x': 1, 'z4': 1 }",
     "{ 'x2x': 3, 'x4': 1, 'xxxx': 1, 'x2x1x': 1, 'xxx2': 1, 'x3x1': 1, '(3x2xx': 1, 'z2x': 1 }",
-    "{ 'x2': 3, 'x3': 3, 'x1x': 2, 'x4': 1, 'x6': 1, 'z2': 1, '(3x2xx': 1 }",
+    "{ 'x2': 3, 'x3': 3, 'x1x': 2, 'x4': 1, 'x6': 1, 'z2': 1, '(3x2xx': 1, '(3x2zx': 0.5, '(3z2xx': 0.5 }",
 ];
+// The first level with notes tied to the next bar
+const tiesFrom = 5;
 // Each one is played once before they start again
 const keys = ['C C C C', 'C G F', 'C G F D Bb', 'C G F D Bb A Eb E Ab', 'C G F D Bb A Eb E Ab B Db Gb'];
 const ranges = ['C c', 'C f', 'C a', "A, c'", "F, e'"];
@@ -53,7 +55,14 @@ const progressions = [
 export function exerciseScript(exercise: Exercise): string
 {
     const range = `"${ranges[exercise.range - 1]}"`;
-    const options = exercise.signature ? ', { signature: key }' : '';
+    const ties = exercise.rhythm >= tiesFrom;
+    const options = [
+        ...(exercise.signature ? ['signature: key'] : []),
+        // not to the next key
+        ...(ties ? ['tie: i < 3 && chance(0.4)'] : []),
+    ].join(', ');
+    const end = options && `, { ${options} }`;
+    const each = ties ? 'i' : '()';
     const start = [
         `set({ meter: '${exercise.beats}/4' });`,
         '// how often each rhythm comes up',
@@ -68,7 +77,7 @@ export function exerciseScript(exercise: Exercise): string
             ...start,
             'keys.forEach(key => {',
             `  const melody = walk(scaleIn(key, ${range}), ${leaps[exercise.notes - 1]});`,
-            `  times(4, () => bar(fillBar(rhythms), melody${options}));`,
+            `  times(4, ${each} => bar(fillBar(rhythms), melody${end}));`,
             '});',
         ].join('\n');
     }
@@ -80,7 +89,7 @@ export function exerciseScript(exercise: Exercise): string
         `  return ${chords};`,
         '});',
         `const solo = line([].concat(...phrases), { range: ${range}, approach: ${approach}, chromatic: ${chromatic} });`,
-        `keys.forEach(key => times(4, () => bar(fillBar(rhythms), solo${options})));`,
+        `keys.forEach(key => times(4, ${each} => bar(fillBar(rhythms), solo${end})));`,
     ].join('\n');
 }
 

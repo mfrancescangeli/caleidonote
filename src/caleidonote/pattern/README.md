@@ -21,7 +21,7 @@ The lick is always written as if in C major. Without settings it means exactly w
 | `L: 1/16` | the unit, and the first length, for the lines after it (1/16 if left out) |
 | `z` | rest |
 | `CD EF` | a space breaks the beam |
-| `(3CDE` | tuplet of 3 notes (2 to 9) |
+| `(3CDE` | tuplet of 3 notes or rests (2 to 9) |
 | `C-C` | tie, to the same note |
 | `\|` `\|\|` `\|]` | bar line: single, double, final. Only drawn: lengths are not checked |
 | `"Am7"` | chord; follows `key` and `transpose`, but not `mode` or `move` |
@@ -30,7 +30,7 @@ The lick is always written as if in C major. Without settings it means exactly w
 
 Unlike ABC, a note without a length takes the one before it.
 
-Not supported: chords as stacked notes, repeats, rests or bar lines inside tuplets.
+Not supported: chords as stacked notes, repeats, bar lines inside tuplets.
 
 ## Settings
 

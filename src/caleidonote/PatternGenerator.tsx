@@ -3,16 +3,19 @@ import { NoteCreator } from './NoteCreator';
 import Beam from './PaintElements/Beam';
 import Chord from './PaintElements/Chord';
 import Note from './PaintElements/Note';
+import Rest from './PaintElements/Rest';
 import Symbol from './PaintElements/Symbol';
 import { mod } from './PaintElements/Utils';
 import { generatePattern, Repetition } from './pattern/generatePattern';
 import { signatureDegrees } from './pattern/music';
 import { Random } from './pattern/sequence';
-import { Meter, Pattern } from './pattern/types';
-import { noteSpacing } from './spacing';
+import { Meter, NoteItem, Pattern, RestItem, Tuplet } from './pattern/types';
+import { beatsOf } from './script/writeBar';
+import { duration, noteSpacing } from './spacing';
+import { Beat } from './Timeline';
 
-// clear of the clef
-const startX = 70;
+// leaves some time before the first note gets to where it is played
+const startX = 260;
 const repetitionGap = 20;
 const minChordDistance = 70;
 const chordGap = 10;
@@ -22,6 +25,15 @@ const chordClearance = 6;
 const highestChord = -102;
 // between a sharp, flat or natural and the note before it: more than to its own note
 const minSignDistance = 7;
+// ties start at least this far from the middle of the note, and go this high
+const tieStart = 8;
+const tieHeight = 16;
+
+const leftOf = (s: Symbol) => s.centerX + s.bb.left();
+
+// Floating point leaves tuplets a little off
+const tolerance = 0.001;
+const ticksPerCrotchet = 16;
 
 // Gives one repetition at a time, or undefined if there is none ready yet
 export type Source = () => Repetition | undefined;
@@ -33,12 +45,20 @@ export class PatternGenerator implements Generator
     private creator = new NoteCreator();
     private source: Source;
     private pending: Symbol[] = [];
+    // the last note, if it is tied to the next repetition, and what waits because it goes after that tie
+    private tieFrom: Note | null = null;
+    private afterTie: Symbol[] = [];
     private nextChordX = 0;
     // the last sharp or flat of each degree in the current bar
     private altInBar: { [degree: number]: number } = {};
     // the last key signature written; at the beginning there is none, as in C major
     private signature = 0;
     private meter: Meter | null = null;
+    // in crotchets, up to the end of what is laid out
+    private time = 0;
+    private nextBeat = 0;
+    private atBarStart = false;
+    private beats: Beat[] = [];
 
     constructor(music: Pattern | Source, random?: Random)
     {
@@ -61,20 +81,70 @@ export class PatternGenerator implements Generator
 
     fetchSymbol = (): { s: Symbol, linkedToPrevious: boolean } | undefined =>
     {
-        if (this.pending.length === 0)
+        while (this.pending.length === 0)
         {
             const repetition = this.source();
-            this.pending = repetition ? this.layOut(repetition) : [];
+            if (!repetition)
+            {
+                return undefined;
+            }
+            // the painter stops at the first symbol out of sight, so they must go from left to right
+            const symbols = this.afterTie.concat(this.layOut(repetition)).sort((a, b) => leftOf(a) - leftOf(b));
+            const end = this.tieFrom ? this.tieFrom.centerX + tieStart : Infinity;
+            this.pending = symbols.filter(s => leftOf(s) < end);
+            this.afterTie = symbols.filter(s => leftOf(s) >= end);
         }
-        const s = this.pending.shift();
-        return s && { s, linkedToPrevious: false };
+        return { s: this.pending.shift() as Symbol, linkedToPrevious: false };
+    }
+
+    takeBeats = (): Beat[] =>
+    {
+        const { beats } = this;
+        this.beats = [];
+        return beats;
+    }
+
+    // The beats from this.time to the end. They are counted from each bar line; without any, they just go on.
+    // onsets: where each note or rest starts, with the end as the last one. barTimes: where the bars end
+    private addBeats = (onsets: { time: number, x: number }[], barTimes: number[], meter?: Meter): void =>
+    {
+        const end = onsets[onsets.length - 1].time;
+        const add = (time: number, accent: boolean) =>
+        {
+            const next = Math.max(1, onsets.findIndex(onset => onset.time > time + tolerance));
+            const [from, to] = [onsets[next - 1], onsets[next]];
+            this.beats.push({ time, x: from.x + (to.x - from.x) * (time - from.time) / (to.time - from.time), accent });
+        };
+
+        let start = this.time;
+        barTimes.concat(end).forEach((until, i) =>
+        {
+            if (until > start + tolerance)
+            {
+                const lengths = meter ? beatsOf(meter).map(ticks => ticks / ticksPerCrotchet) : [];
+                if (this.atBarStart)
+                {
+                    this.nextBeat = start;
+                }
+                for (let n = 0; this.nextBeat < until - tolerance; ++n)
+                {
+                    add(this.nextBeat, this.atBarStart && n === 0);
+                    this.nextBeat += lengths[n] || 1;
+                }
+                this.atBarStart = false;
+            }
+            start = until;
+            this.atBarStart = this.atBarStart || i < barTimes.length;
+        });
+        this.time = end;
     }
 
     applyOffset = (offset: number): void =>
     {
+        this.beats.forEach(beat => { beat.x += offset; });
         this.creator.moveCursor(offset);
         this.nextChordX += offset;
-        this.pending.forEach(s => { s.centerX += offset; });
+        this.pending.concat(this.afterTie).forEach(s => { s.centerX += offset; });
     }
 
     // Chord names are all at the same height, above the highest thing that one of them has below
@@ -95,7 +165,7 @@ export class PatternGenerator implements Generator
                 if (!(s instanceof Chord) && symbolLeft < right && symbolRight > left)
                 {
                     // a sharp or natural is taller than its note
-                    const top = Math.min(s.bb.top(), sign === null ? 0 : -14);
+                    const top = Math.min(s.bb.top(), sign === null ? 0 : -14, s === this.tieFrom ? -tieHeight : 0);
                     y = Math.min(y, s.centerY + top - chordClearance);
                 }
             });
@@ -122,11 +192,29 @@ export class PatternGenerator implements Generator
     {
         const creator = this.creator;
         const symbols: Symbol[] = [];
-        const tuplets: { [id: number]: Note[] } = {};
-        let tieFrom: Note | null = null;
+        const tuplets: { [id: number]: Symbol[] } = {};
+        const addToTuplet = (s: Symbol, tuplet?: Tuplet | null) =>
+        {
+            if (tuplet)
+            {
+                tuplets[tuplet.id] = (tuplets[tuplet.id] || []).concat(s);
+            }
+        };
         let previous: Note | null = null;
         const ties: [Note, Note][] = [];
         const chords: Chord[] = [];
+        let time = this.time;
+        const onsets: { time: number, x: number }[] = [];
+        const barTimes: number[] = [];
+        const addOnset = (s: Symbol, { denominator, dots, tuplet }: NoteItem | RestItem) =>
+        {
+            onsets.push({ time, x: s.centerX });
+            time += duration(denominator, dots, tuplet);
+        };
+        if (time === 0 && items.some(item => item.kind === 'bar'))
+        {
+            this.atBarStart = true;
+        }
 
         // without bar lines, each repetition is read on its own
         if (!items.some(item => item.kind === 'bar'))
@@ -181,6 +269,7 @@ export class PatternGenerator implements Generator
                 closeBeam();
                 this.altInBar = {};
                 symbols.push(creator.createBar(item.style));
+                barTimes.push(time);
                 return;
             }
 
@@ -193,7 +282,11 @@ export class PatternGenerator implements Generator
             creator.length(item.denominator, item.dots);
             if (item.kind === 'rest')
             {
-                symbols.push(...Array.from(creator.generateRest(noteSpacing(item.denominator, item.dots))));
+                const [rest] = Array.from(creator.generateRest(noteSpacing(item.denominator, item.dots, item.tuplet)));
+                symbols.push(rest);
+                addToTuplet(rest, item.tuplet);
+                addOnset(rest, item);
+                this.tieFrom = null;
                 return;
             }
 
@@ -208,10 +301,10 @@ export class PatternGenerator implements Generator
             if (signature === null)
             {
                 // sharps and flats are always written, so only going back to a plain note needs a sign
-                note.natural = item.alt === 0 && !!this.altInBar[item.degree] && !tieFrom;
+                note.natural = item.alt === 0 && !!this.altInBar[item.degree] && !this.tieFrom;
                 this.altInBar[item.degree] = item.alt;
             }
-            else if (!tieFrom)
+            else if (!this.tieFrom)
             {
                 const signed = this.needsSign(item.degree, item.alt, signature);
                 note.natural = signed && item.alt === 0;
@@ -219,9 +312,9 @@ export class PatternGenerator implements Generator
                 // a tied note does not count: its sign is not valid after the next bar line
                 this.altInBar[item.degree] = item.alt;
             }
-            if (tieFrom)
+            if (this.tieFrom)
             {
-                ties.push([tieFrom, note]);
+                ties.push([this.tieFrom, note]);
                 // a tie carries the sharp or flat over, so it is not written again
                 note.alt = 0;
             }
@@ -237,12 +330,9 @@ export class PatternGenerator implements Generator
                 }
             }
             previous = note;
-            tieFrom = item.tied ? note : null;
-            if (item.tuplet)
-            {
-                const { id } = item.tuplet;
-                tuplets[id] = (tuplets[id] || []).concat(note);
-            }
+            this.tieFrom = item.tied ? note : null;
+            addToTuplet(note, item.tuplet);
+            addOnset(note, item);
         });
         closeBeam();
         // a bar line at the end already separates the repetitions
@@ -251,21 +341,28 @@ export class PatternGenerator implements Generator
             creator.moveCursor(repetitionGap);
         }
 
+        symbols.forEach(beam => beam instanceof Beam && symbols.forEach(rest =>
+        {
+            if (rest instanceof Rest && Math.abs(rest.centerX - beam.centerX) < beam.bb.w/2)
+            {
+                beam.clear(rest);
+            }
+        }));
+
         // these depend on the stems, so they come after all the beams
         ties.forEach(([from, to]) => symbols.push(creator.createTie(from, to)));
-        Object.values(tuplets).forEach(notes =>
+        Object.values(tuplets).forEach(all =>
         {
+            const notes = all.filter(s => s instanceof Note);
             // a beam over exactly these notes shows already which ones they are
-            const ownBeam = symbols.some(s => s instanceof Beam
+            const ownBeam = all[0] instanceof Note && all[all.length - 1] instanceof Note && symbols.some(s => s instanceof Beam
                 && s.notes.length === notes.length && s.notes.every((note, i) => note === notes[i]));
-            symbols.push(creator.createNPlet(notes, !ownBeam));
+            symbols.push(creator.createNPlet(all, !ownBeam));
         });
 
         this.raiseChords(chords, symbols);
-
-        // the painter stops at the first symbol out of sight, so they must go from left to right
-        const left = (s: Symbol) => s.centerX + s.bb.left();
-        return symbols.sort((a, b) => left(a) - left(b));
+        this.addBeats(onsets.concat({ time, x: creator.getCursor() }), barTimes, meter);
+        return symbols;
     }
 }
 

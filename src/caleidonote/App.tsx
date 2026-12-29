@@ -2,7 +2,7 @@ import * as React from 'react';
 import Scroller from './Scroller'
 import PainterNote from './PainterNote'
 import SimpleSlider from './SimpleSlider'
-import { Button, MuiThemeProvider } from '@material-ui/core'
+import { Button, Checkbox, FormControlLabel, MuiThemeProvider } from '@material-ui/core'
 import './App.css';
 import { FaPlay, FaPause } from 'react-icons/fa';
 import PatternGenerator from './PatternGenerator';
@@ -10,6 +10,7 @@ import PatternLibrary from './PatternLibrary';
 import Cheatsheet from './Cheatsheet';
 import CodeEditor from './CodeEditor';
 import ExercisePanel from './ExercisePanel';
+import Metronome from './Metronome';
 import { Exercise, exerciseScript, readExercise, writeExercise } from './exercise';
 import { theme } from './theme';
 import { insertSnippet, Snippet } from './insertSnippet';
@@ -23,7 +24,8 @@ type Mode = 'pattern' | 'script' | 'exercise';
 
 type AppState = {
     zoom: number,
-    speed: number,
+    bpm: number,
+    metronomeOn: boolean,
     playing: boolean,
     patternText: string,
     patternError: ParseError | null,
@@ -41,6 +43,7 @@ class App extends React.Component<{},AppState>
     private patternBox = React.createRef<HTMLTextAreaElement>();
     private cursorPlaced = false;
     private runner: ScriptRunner | null = null;
+    private metronome = new Metronome();
 
     constructor(props: any)
     {
@@ -48,7 +51,8 @@ class App extends React.Component<{},AppState>
         this.state = 
         {
             zoom: 1,
-            speed: 70,
+            bpm: 50,
+            metronomeOn: false,
             playing: true,
             painter: null,
             showSyntax: false,
@@ -167,8 +171,13 @@ class App extends React.Component<{},AppState>
         this.setState({playing:!this.state.playing});
     }
 
-    private onSpeedChange = (event:any, value:number) => {
-        this.setState({ speed: value });
+    private onBpmChange = (event:any, value:number) => {
+        this.setState({ bpm: Math.round(value) });
+    };
+
+    private onMetronomeChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+        this.metronome.start();
+        this.setState({ metronomeOn: event.target.checked });
     };
 
     private onZoomChange = (event:any, value:number) => {
@@ -254,11 +263,17 @@ class App extends React.Component<{},AppState>
                 />
                 <div className="controls">
                     <Button variant="contained" color="primary" onClick={this.onTogglePlay} aria-label={this.state.playing?"Pause":"Play"}>{this.state.playing?<FaPause/>:<FaPlay/>}</Button>
-                    <SimpleSlider name="Speed" min={10} max={1000} value={this.state.speed} onChange={this.onSpeedChange}/>
+                    <FormControlLabel
+                        className="metronome"
+                        control={<Checkbox color="primary" checked={this.state.metronomeOn} onChange={this.onMetronomeChange}/>}
+                        label="Metronome"
+                    />
+                    <SimpleSlider name="Speed" min={20} max={240} step={1} value={this.state.bpm} shown={`${this.state.bpm} BPM`} onChange={this.onBpmChange}/>
                     <SimpleSlider name="Zoom" min={0.1} max={3} value={this.state.zoom} onChange={this.onZoomChange}/>
                 </div>
                 {/* below the sliders: its height follows the zoom, and would move them during a drag */}
-                {painter && <Scroller zoom={this.state.zoom} speed={this.state.speed} playing={this.state.playing} painter={painter}/>}
+                {painter && <Scroller zoom={this.state.zoom} bpm={this.state.bpm} playing={this.state.playing} painter={painter}
+                    metronome={this.state.metronomeOn ? this.metronome : null}/>}
                 <div className="editorBar">
                     {modeButton('Pattern', 'pattern', this.showPattern)}
                     {modeButton('Script', 'script', this.showScript)}

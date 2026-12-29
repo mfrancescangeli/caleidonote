@@ -6,6 +6,7 @@ import NotePaintContext from './NotePaintContext';
 // In staff spaces
 const thickness = 0.5;
 export const beamDistance = 0.75;   // from one beam to the next one under it
+const restClearance = 0.2;
 const shortestStem = 3.25;
 const maxRise = 1;                  // from the first to the last note
 const maxSlope = 0.2;
@@ -72,6 +73,22 @@ export class Beam extends Symbol
         const half = stemWidth/2 * space;
         this.line = new Line(x1 - half, y1 - slope * half, x2 + half, y1 + slope * (x2 + half - x1));
         this.centerLine();
+    }
+
+    // Moves a rest between the notes away from the beams, by whole spaces so that it stays on the lines
+    clear = (rest: Symbol) =>
+    {
+        const { space } = this.context;
+        const beams = Math.max(...this.notes.map(note => -note.power - 2));
+        const depth = (thickness/2 + beamDistance * (beams - 1) + restClearance) * space;
+        const y = this.centerY + this.line.getY(rest.centerX - this.centerX);
+        const missing = this.barAbove
+            ? y + depth - (rest.centerY + rest.bb.top())
+            : rest.centerY + rest.bb.bottom() - (y - depth);
+        if (missing > 0)
+        {
+            rest.centerY += (this.barAbove ? 1 : -1) * Math.ceil(missing / space) * space;
+        }
     }
 
     // From absolute coordinates to relative ones

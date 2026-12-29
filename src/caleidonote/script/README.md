@@ -52,6 +52,10 @@ Change the meter with `set`, so that `fillBar` knows it too.
 In a rhythm `x` is a note and `z` a rest. Lengths, dots, ties and tuplets are those of patterns with
 `L: 1/16`, and every rhythm in a list starts again from a semiquaver.
 
+A bar whose last note has a tie (`x4-`) holds it over the next bar, which must start with a note: `fillBar` takes
+care of that, and `line` chooses a note that is in the next chord. The option `tie: true` of `bar` does the same
+without changing the rhythm, so `tie: chance(0.4)` ties some of the bars. It does nothing after a rest.
+
 ## How bars are written
 
 Only the lengths matter, not how they are typed: `writeBar.ts` splits and ties the notes that go

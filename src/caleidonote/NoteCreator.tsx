@@ -71,6 +71,7 @@ export class NoteCreator
     isLinkedToPrevious = ()=>{return this.linkedToPrevious;}
     
     moveCursor = (offset:number)=>{this.cursor += offset;}
+    getCursor = ()=>{return this.cursor;}
     // only forward
     moveCursorTo = (x:number)=>{this.cursor = Math.max(this.cursor, x);}
 
@@ -190,7 +191,7 @@ export class NoteCreator
         return new Tie(from, to, this.context);
     }
 
-    createNPlet = (notes: Note[], bracket: boolean)=>
+    createNPlet = (notes: Symbol[], bracket: boolean)=>
     {
         return new NPlet(notes, this.context, bracket);
     }

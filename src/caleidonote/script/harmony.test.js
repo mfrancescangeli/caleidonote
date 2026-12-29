@@ -93,6 +93,14 @@ describe('harmony', () =>
         });
     });
 
+    it('holds a note of the next chord over the bar line', () =>
+    {
+        const { items, error } = run("const l = line(() => randomChord()); forever(() => bar(fillBar('x2x x2x1x'), l, { tie: true }))");
+        expect(error).toBe(undefined);
+        items.slice(1, 60).forEach(({ events, chords }) =>
+            expect(chordTones(chords[0].name)).toContain((tone(events[0].note) + 120) % 12));
+    });
+
     it('leads into chord notes by a step, also over the bar line', () =>
     {
         const bars = play("const l = line(() => randomChord(), { approach: 1, chromatic: 1 }); forever(() => bar('x2x x2x x2x x2x', l))");

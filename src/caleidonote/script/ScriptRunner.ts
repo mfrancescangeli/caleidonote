@@ -37,7 +37,7 @@ export function toRepetition(item: ScriptItem): Repetition
         return generatePattern(parse(item.text, item.options)).next().value;
     }
     const events = item.events.map((event): BarEvent => event.rest
-        ? { rest: true, ticks: event.ticks, tuplet: null }
+        ? { rest: true, ticks: event.ticks, tuplet: event.tuplet }
         : { rest: false, ticks: event.ticks, tuplet: event.tuplet, tied: event.tied, pitch: parseNote(event.note as string) });
     const chords = item.chords.map(({ at, name }) => ({ at, chord: parseChordName(name) as ChordItem }));
     const lick = writeBar(events, item.meter, chords);
@@ -46,7 +46,7 @@ export function toRepetition(item: ScriptItem): Repetition
     return { ...generatePattern({ groups, signature, lick }).next().value, meter: item.meter };
 }
 
-const createDefaultWorker = () => new Worker(`${process.env.PUBLIC_URL}/scriptWorker.js?v=3`);
+const createDefaultWorker = () => new Worker(`${process.env.PUBLIC_URL}/scriptWorker.js?v=4`);
 
 // Runs a script in a worker, and keeps some music ready so that the score never has to wait
 export class ScriptRunner

@@ -402,12 +402,13 @@ class LickParser
             }
             else if ((m = match(/^z(\d*)(\/*)(\d*)/)))
             {
-                if (this.tuplet)
-                {
-                    throw new PatternError('Rests inside a tuplet are not supported yet', column);
-                }
                 this.checkTie(null, column);
-                this.items.push({ kind: 'rest', ...this.length(m[1], m[2], m[3], column) });
+                this.items.push({
+                    kind: 'rest',
+                    ...this.length(m[1], m[2], m[3], column),
+                    ...(this.tuplet && { tuplet: this.tuplet })
+                });
+                this.countInTuplet();
             }
             else
             {
@@ -420,7 +421,7 @@ class LickParser
     {
         if (this.tuplet)
         {
-            throw new PatternError(`The tuplet needs ${this.missing} more note(s)`, column);
+            throw new PatternError(`The tuplet needs ${this.missing} more note(s) or rest(s)`, column);
         }
         this.checkTie(null, column);
         if (!this.items.some(item => item.kind === 'note' || item.kind === 'rest'))
@@ -444,6 +445,11 @@ class LickParser
         this.checkTie(note, column);
         this.tiedNote = note.tied ? note : null;
         this.items.push(note);
+        this.countInTuplet();
+    }
+
+    private countInTuplet = () =>
+    {
         if (this.tuplet && --this.missing === 0)
         {
             this.tuplet = null;

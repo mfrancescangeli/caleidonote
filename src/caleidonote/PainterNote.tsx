@@ -4,6 +4,7 @@ import Signature from './PaintElements/Signature';
 import Queue from './Queue';
 import Generator from './Generator';
 import Fetcher from './Fetcher';
+import Timeline from './Timeline';
 
 class PainterNote implements Painter
 {
@@ -18,6 +19,7 @@ class PainterNote implements Painter
     private pastSignature = 0;
 
     fetcher = new Fetcher();
+    private timeline = new Timeline();
 
     constructor(generator: Generator)
     {
@@ -31,8 +33,7 @@ class PainterNote implements Painter
     {
         if ( this.lastElementDrawn === this.elementList.end) 
         {
-            this.fetchSymbol();
-            if ( this.lastElementDrawn === this.elementList.end )
+            if ( !this.fetchSymbol() )
             {
                 return null;
             }
@@ -87,6 +88,32 @@ class PainterNote implements Painter
         return { signature, nextX };
     }
 
+    // The beats needed can be further than what has been painted
+    private withBeats = (find: () => number | null) : number | null =>
+    {
+        let found = find();
+        while (found === null && this.fetchSymbol())
+        {
+            found = find();
+        }
+        return found;
+    }
+
+    positionAt = (time: number) : number | null =>
+    {
+        return this.withBeats(() => this.timeline.positionAt(time));
+    }
+
+    startAt = (x: number) : number | null =>
+    {
+        return this.withBeats(() => this.timeline.startAt(x));
+    }
+
+    beatsBetween = (after: number, until: number) =>
+    {
+        return this.timeline.between(after, until);
+    }
+
     // apply new offset to the graphics stuff and return the new rightmost coordinate (in canvas X)
     applyOffset = (offset: number, context: CanvasRenderingContext2D) : number =>
     {
@@ -99,6 +126,7 @@ class PainterNote implements Painter
         
         this.lastElementDrawn = this.elementList.begin;
         this.fetcher.applyOffset(offset);
+        this.timeline.applyOffset(offset);
         return this.leftmost;
     }
 
@@ -112,9 +140,11 @@ class PainterNote implements Painter
         this.backgroundElements.forEach( e=>{ e.draw(context)});
     }
 
-    fetchSymbol = () : number =>
+    // false if there is nothing for now
+    fetchSymbol = () : boolean =>
     {
         let symbol = this.fetcher.fetchSymbol();
+        this.timeline.add(this.fetcher.takeBeats());
         if (symbol)
         {
             this.elementList.pushBack(symbol);
@@ -124,7 +154,7 @@ class PainterNote implements Painter
                 this.rightmost = symbolLeft;
             }
         }
-        return this.rightmost;
+        return symbol !== undefined;
     }
 }
 
