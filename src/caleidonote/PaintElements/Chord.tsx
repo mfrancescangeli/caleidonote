@@ -27,6 +27,49 @@ export enum ChordType
     _11
 };
 
+// What follows the name of the note: a sign of the same size, then a circle and some small text, raised.
+// A b in the text is drawn as a flat
+type Suffix = { sign?: string, circle?: 'whole' | 'crossed', text?: string };
+
+const suffixes: { [type: number]: Suffix } =
+{
+    [ChordType.maj]: {},
+    [ChordType.maj7]: { text: 'maj7' },
+    [ChordType.maj9]: { text: 'maj9' },
+    [ChordType.m]: { sign: '\u2212' },
+    [ChordType.m6]: { sign: '\u2212', text: '6' },
+    [ChordType.m7]: { sign: '\u2212', text: '7' },
+    [ChordType.mMaj7]: { sign: '\u2212', text: 'maj7' },
+    [ChordType.aug]: { sign: '+' },
+    [ChordType.aug7]: { sign: '+', text: '7' },
+    [ChordType.aug9]: { sign: '+', text: '9' },
+    [ChordType.augMaj7]: { sign: '+', text: 'maj7' },
+    [ChordType.dim]: { circle: 'whole' },
+    [ChordType.dim7]: { circle: 'whole', text: '7' },
+    [ChordType.hdim]: { circle: 'crossed' },
+    [ChordType.sus4]: { text: 'sus4' },
+    [ChordType._6]: { text: '6' },
+    [ChordType._7]: { text: '7' },
+    [ChordType._7b5]: { text: '7b5' },
+    [ChordType._9]: { text: '9' },
+    [ChordType._11]: { text: '11' },
+};
+
+const fontFamily = '"Helvetica Neue", Helvetica, Arial, sans-serif';
+const size = 20;
+const smallSize = 14;
+const raise = 7;            // of the small text
+const capHeight = 0.72;     // of the letters, for each unit of size
+const circleWidth = 12;
+const start = -6;           // the left side of the note below
+
+// The widest that each part can be: the real width is only known when drawing
+const letterWidth = 16;
+const altWidth = 9;
+const signWidth = 14;
+const smallLetterWidth = 8;
+
+// A chord name. centerY is the line on which it is written
 export class Chord extends Symbol
 {
     note :number;
@@ -36,135 +79,83 @@ export class Chord extends Symbol
     
     constructor(note :number, alt :number, type: ChordType, cursor: number, context: NotePaintContext)
     {
-        super( 0, context);
-    
+        super(cursor, context);
         this.note = note;
         this.alt = alt;
-        this.centerY = context.space * 8;
-        this.centerX = cursor;
         this.type = type;
-        this.bb.w = 50;
-        switch(Utils.mod(note,7))
-        {
-            case 0: this.name = "C"; break;
-            case 1: this.name = "D"; break;
-            case 2: this.name = "E"; break;
-            case 3: this.name = "F"; break;
-            case 4: this.name = "G"; break;
-            case 5: this.name = "A"; break;
-            case 6: this.name = "B"; break;
-            default: this.name = "";
-        }
+        this.name = 'CDEFGAB'[Utils.mod(note, 7)];
+        this.centerY = -3.6 * context.space;
+
+        const { sign, circle, text = '' } = suffixes[type];
+        this.bb.x = start;
+        this.bb.w = letterWidth + (alt ? altWidth : 0) + (sign ? signWidth : 0) + (circle ? circleWidth : 0)
+            + smallLetterWidth * text.length;
+        this.bb.h = raise + capHeight * smallSize;
+        this.bb.y = -this.bb.h;
     }
-    
+
     draw = ( ctx: CanvasRenderingContext2D ) :void =>
     {
+        const { sign, circle, text = '' } = suffixes[this.type];
+        let x = this.centerX + start;
+        let y = this.centerY;
+        const write = (what: string) =>
+        {
+            ctx.fillText(what, x, y);
+            x += ctx.measureText(what).width;
+        };
+        // height: the size of the letters next to it
+        const accidental = (alt: number, height: number) =>
+        {
+            const glyph = alt < 0 ? 'accidentalFlat' : 'accidentalSharp';
+            const space = height * 0.36;
+            DrawUtils.drawGlyph(ctx, glyph, x + 1, y - (alt < 0 ? 0.7 : 1.1) * space, space);
+            x += 1 + DrawUtils.glyphWidth(glyph) * space;
+        };
+
         ctx.save();
-        ctx.font = "20px Comic Sans MS";
-        ctx.translate(this.centerX-10, this.centerY);
-        ctx.fillText(this.name, 0, 0);
-        ctx.translate(ctx.measureText(this.name).width+3,0);
-        
-        if ( this.alt !== 0)
+        ctx.font = `${size}px ${fontFamily}`;
+        write(this.name);
+        if (this.alt !== 0)
         {
-            //Flat/Sharp
-            var xOffset = 0;
-            ctx.save();
-            ctx.scale(7,7);
-            if (this.alt === -1)
+            accidental(this.alt, size);
+        }
+        if (sign)
+        {
+            x += 1;
+            write(sign);
+        }
+
+        x += 1;
+        y -= raise;
+        ctx.font = `${smallSize}px ${fontFamily}`;
+        if (circle)
+        {
+            const radius = 4;
+            const middle = y - capHeight * smallSize/2;
+            ctx.lineWidth = 1.3;
+            ctx.beginPath();
+            ctx.arc(x + radius + 1, middle, radius, 0, Math.PI*2);
+            if (circle === 'crossed')
             {
-                DrawUtils.drawGlyph(ctx, 'accidentalFlat', -0.1, -0.7, 1);
-                xOffset = 7;
+                ctx.moveTo(x, middle + radius + 1);
+                ctx.lineTo(x + 2*radius + 2, middle - radius - 1);
             }
-            else if (this.alt === 1)
+            ctx.stroke();
+            x += circleWidth;
+        }
+        text.split(/(b)/).forEach(part =>
+        {
+            if (part === 'b')
             {
-                DrawUtils.drawGlyph(ctx, 'accidentalSharp', -0.1, -1.1, 1);
-                xOffset = 7;
+                accidental(-1, smallSize);
+                x += 1;
             }
-            ctx.restore();
-            ctx.translate(xOffset, 0);
-        }
-        
-        //minor
-        
-        if (this.type === ChordType.m 
-        || this.type === ChordType.m6 
-        || this.type === ChordType.m7
-        || this.type === ChordType.mMaj7)
-        {
-            ctx.fillText("-", 0, 0);
-            ctx.translate(ctx.measureText("-").width+2,0);
-        }
-        else if (this.type === ChordType.aug
-        || this.type === ChordType.aug7
-        || this.type === ChordType.aug9
-        || this.type === ChordType.augMaj7)
-        {
-            ctx.fillText("+", 0, 0);
-            ctx.translate(ctx.measureText("+").width+2,0);
-        }
-        ctx.translate(0,-5);
-        ctx.scale(0.7,0.7);
-        
-//        if (this.type == ChordType.maj
-//        || this.type == ChordType.maj9
-//        || this.type == ChordType.augMaj7)
-//        {
-//            ctx.beginPath();
-//            ctx.moveTo(0,0);
-//            ctx.lineTo(8,0);
-//            ctx.lineTo(4,-8);
-//            ctx.closePath();
-//            ctx.stroke();
-//            ctx.translate(10,0);
-//        }
-        
-        ctx.lineWidth = 2;
-        
-        if (this.type === ChordType.dim
-        || this.type === ChordType.dim7)
-        {
-            ctx.beginPath();
-            ctx.arc(3,-7, 4, 0, Math.PI*2);
-            ctx.stroke();
-            ctx.translate(10,0);
-        }
-        
-        if (this.type === ChordType.hdim)
-        {
-            ctx.beginPath();
-            ctx.arc(3,-7, 4, 0, Math.PI*2);
-            ctx.stroke();
-            ctx.beginPath();
-            ctx.moveTo(-1,-14);
-            ctx.lineTo(7, -1);
-            ctx.stroke();
-            ctx.translate(10,0);
-        }
-        
-        var text="";
-        switch(this.type)
-        {
-            case ChordType.maj7: text = "maj7"; break;
-            case ChordType.maj9: text = "maj9"; break;
-            case ChordType.m6: text = "6"; break;
-            case ChordType.m7: text = "7"; break;
-            case ChordType.mMaj7: text = "maj7"; break;
-            case ChordType.aug7: text = "7"; break;
-            case ChordType.aug9: text = "9"; break;
-            case ChordType.augMaj7: text = "maj7"; break;
-            case ChordType.dim7: text = "7"; break;
-            case ChordType.sus4: text = "sus4"; break;
-            case ChordType._6: text = "6"; break;
-            case ChordType._7: text = "7"; break;
-            case ChordType._7b5: text = "7b5"; break;
-            case ChordType._9: text = "9"; break;
-            case ChordType._11: text = "11"; break;
-        }
-        
-        ctx.fillText(text, 0, 0);
-        ctx.translate(ctx.measureText(text).width+3,0);
-        
+            else
+            {
+                write(part);
+            }
+        });
         ctx.restore();
     }
 };

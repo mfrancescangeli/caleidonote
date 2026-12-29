@@ -291,3 +291,47 @@ describe('key signature', () =>
         });
     });
 });
+
+describe('chord names', () =>
+{
+    const box = s => ({ left: left(s), right: s.centerX + s.bb.right(), top: s.centerY + s.bb.top(), bottom: s.centerY + s.bb.bottom() });
+
+    it('stay above the staff, and closer to it when nothing is in the way', () =>
+    {
+        const [chord] = fetch(generator('"C" C4 E'), 10).filter(s => s instanceof Chord);
+        expect(chord.centerY).toBe(-36);
+    });
+
+    it('never touch the notes, beams, ties, tuplets and signatures, nor each other', () =>
+    {
+        [
+            "\"Dm7\" a'4 b' \"G7\" c",
+            '"Ebm7b5" (3g2ab "Bbmmaj7" (3e4fg',
+            'transpose: 0..11\n"Dm7" D2F A3c1 (3c2BA z^F |\n"G7" GB df _a4 g- |\n"Cmaj7" g e c8 ||',
+            'signature: C\ntranspose: 0..11\n"Dm7" d4 "G7" g "C#mmaj7" ^c\'',
+            '"C#mmaj7" C "Dbaugmaj7" c\'',
+        ].forEach(text =>
+        {
+            const symbols = fetch(generator(text), 120);
+            const boxes = symbols.map(box);
+            const hits = [];
+            symbols.forEach((chord, i) => chord instanceof Chord && symbols.forEach((other, j) =>
+            {
+                const [a, b] = [boxes[i], boxes[j]];
+                if (i !== j && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)
+                {
+                    hits.push([text, i, j, other.constructor.name]);
+                }
+            }));
+            expect(hits).toEqual([]);
+        });
+    });
+
+    it('share one height in each repetition', () =>
+    {
+        const chords = fetch(generator('"C" C4 "G" g\' "F" F'), 6).filter(s => s instanceof Chord);
+        expect(chords.length).toBe(3);
+        expect(new Set(chords.map(c => c.centerY)).size).toBe(1);
+        expect(chords[0].centerY).toBeLessThan(-60);
+    });
+});

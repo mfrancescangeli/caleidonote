@@ -9,6 +9,9 @@ const space = 10;
 const fade = 14;
 const glyphScale = `scale(${space / 250})`;
 
+// Where the middle line is in the score area, from 0 (top) to 1. There is more above it, for the chord names
+export const staffPosition = 120 / 220;
+
 // Where the key signature stays, after the clef
 export const signatureX = 44;
 
@@ -47,7 +50,7 @@ class Clef extends React.Component<ClefProps, ClefState>
         const label = count === 0 ? '' : `, ${count} ${signature > 0 ? 'sharp' : 'flat'}${count > 1 ? 's' : ''}`;
         return (
             <svg className="clef" role="img" aria-label={'Treble clef' + label} width={total * zoom} height={height}
-                viewBox={`0 ${-height/2/zoom} ${total} ${height/zoom}`}>
+                viewBox={`0 ${-height*staffPosition/zoom} ${total} ${height/zoom}`}>
                 <defs>
                     <linearGradient id="clefFade">
                         <stop offset={solid / total} stopColor="#fffff0"/>

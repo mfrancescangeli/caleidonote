@@ -50,6 +50,7 @@ class NPlet extends Symbol
 
         this.bb.extendToPoint(this.line.x1, this.line.y1);
         this.bb.extendToPoint(this.line.x2, this.line.y2);
+        this.bb.extendToPoint(0, -(bracket ? digitHeight/2 : digitHeight) * space);
     }
 
     draw = (ctx :CanvasRenderingContext2D) :void =>

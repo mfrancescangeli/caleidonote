@@ -1,7 +1,7 @@
 import * as React from 'react';
 import './App.css'
 import Painter from './Painter'
-import Clef, { signatureX } from './Clef'
+import Clef, { signatureX, staffPosition } from './Clef'
 
 type ScrollerProps =
 {
@@ -23,8 +23,8 @@ const widthRatio = 2.5;
 // browsers do not draw canvases wider than this
 const maxPixels = 16384;
 
-// enough for the staff, ledger lines and chord names at zoom 1
-const baseHeight = 200;
+// enough for the staff, ledger lines and, above them, chord names at zoom 1
+const baseHeight = 220;
 
 export class Scroller extends React.Component<ScrollerProps, ScrollerState>
 {
@@ -106,7 +106,7 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
     private toScoreUnits = (ctx: CanvasRenderingContext2D) : void =>
     {
         const scale = this.props.zoom * this.state.resolution;
-        ctx.translate(0, ctx.canvas.height/2);
+        ctx.translate(0, ctx.canvas.height * staffPosition);
         ctx.scale(scale, scale);
     }
 

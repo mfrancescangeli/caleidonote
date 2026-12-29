@@ -1,6 +1,7 @@
 import { Generator } from './Generator';
 import { NoteCreator } from './NoteCreator';
 import Beam from './PaintElements/Beam';
+import Chord from './PaintElements/Chord';
 import Note from './PaintElements/Note';
 import Symbol from './PaintElements/Symbol';
 import { mod } from './PaintElements/Utils';
@@ -14,6 +15,11 @@ import { noteSpacing } from './spacing';
 const startX = 70;
 const repetitionGap = 20;
 const minChordDistance = 70;
+const chordGap = 10;
+// between a chord name and what is under it
+const chordClearance = 6;
+// higher than this it would go out of the score
+const highestChord = -102;
 // between a sharp, flat or natural and the note before it: more than to its own note
 const minSignDistance = 7;
 
@@ -58,6 +64,39 @@ export class PatternGenerator implements Generator
         this.pending.forEach(s => { s.centerX += offset; });
     }
 
+    // Chord names are all at the same height, above the highest thing that one of them has below
+    private raiseChords = (chords: Chord[], symbols: Symbol[]): void =>
+    {
+        const margin = 8;   // half a note, or the flag on its right
+        let y = Infinity;
+        chords.forEach(chord =>
+        {
+            const left = chord.centerX + chord.bb.left();
+            const right = chord.centerX + chord.bb.right();
+            y = Math.min(y, chord.centerY);
+            symbols.forEach(s =>
+            {
+                const sign = s instanceof Note ? s.signLeft() : null;
+                const symbolLeft = s.centerX + (sign === null ? s.bb.left() - margin : sign);
+                const symbolRight = s.centerX + s.bb.right() + margin;
+                if (!(s instanceof Chord) && symbolLeft < right && symbolRight > left)
+                {
+                    // a sharp or natural is taller than its note
+                    const top = Math.min(s.bb.top(), sign === null ? 0 : -14);
+                    y = Math.min(y, s.centerY + top - chordClearance);
+                }
+            });
+        });
+        chords.forEach(chord => { chord.centerY = Math.max(y, highestChord); });
+
+        // what comes next does not know about these names, so it starts after the last one
+        if (chords.length > 0)
+        {
+            const last = chords[chords.length - 1];
+            this.creator.moveCursorTo(last.centerX + last.bb.right() + chordGap);
+        }
+    }
+
     // Whether a note needs a sign, with a key signature: only if it is not what one would read without
     private needsSign = (degree: number, alt: number, signature: number): boolean =>
     {
@@ -74,6 +113,7 @@ export class PatternGenerator implements Generator
         let tieFrom: Note | null = null;
         let previous: Note | null = null;
         const ties: [Note, Note][] = [];
+        const chords: Chord[] = [];
 
         // without bar lines, each repetition is read on its own
         if (!items.some(item => item.kind === 'bar'))
@@ -111,8 +151,9 @@ export class PatternGenerator implements Generator
                     chord.centerX += missing;
                     creator.moveCursor(missing);
                 }
-                this.nextChordX = chord.centerX + minChordDistance;
+                this.nextChordX = chord.centerX + Math.max(minChordDistance, chord.bb.w + chordGap);
                 symbols.push(chord);
+                chords.push(chord);
                 return;
             }
 
@@ -200,6 +241,8 @@ export class PatternGenerator implements Generator
                 && s.notes.length === notes.length && s.notes.every((note, i) => note === notes[i]));
             symbols.push(creator.createNPlet(notes, !ownBeam));
         });
+
+        this.raiseChords(chords, symbols);
 
         // the painter stops at the first symbol out of sight, so they must go from left to right
         const left = (s: Symbol) => s.centerX + s.bb.left();

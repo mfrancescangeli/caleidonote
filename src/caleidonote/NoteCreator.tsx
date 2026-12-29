@@ -70,6 +70,8 @@ export class NoteCreator
     isLinkedToPrevious = ()=>{return this.linkedToPrevious;}
     
     moveCursor = (offset:number)=>{this.cursor += offset;}
+    // only forward
+    moveCursorTo = (x:number)=>{this.cursor = Math.max(this.cursor, x);}
 
     private group: NoteGroup = new NoteGroup();
     startGroup()
