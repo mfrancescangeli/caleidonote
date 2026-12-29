@@ -168,6 +168,64 @@
     color: var(--wrong);
 }
 
+.exercise
+{
+    padding: 8px 18px 12px;
+    background-color: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+}
+.exerciseLevel
+{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+}
+.exerciseLevel .slider
+{
+    flex: 0 1 380px;
+    max-width: none;
+    padding-left: 0;
+    margin-right: 16px;
+}
+.exerciseLevel .slider > span
+{
+    width: 56px;
+}
+.exerciseLevel > span
+{
+    flex: 1 1 260px;
+}
+.exerciseLevel b
+{
+    display: inline-block;
+    min-width: 1.2em;
+    color: var(--accent);
+}
+.exercise p
+{
+    margin: 4px 0 0;
+    color: var(--quiet);
+    font-size: 14px;
+}
+.exercise p.wrong
+{
+    color: var(--wrong);
+}
+@media (max-width: 600px)
+{
+    .exerciseLevel .slider
+    {
+        flex-basis: 100%;
+        margin-right: 0;
+    }
+    .exerciseLevel > span
+    {
+        flex-basis: 100%;
+        margin-bottom: 8px;
+    }
+}
+
 .token-comment { color: #968fa0; }
 .token-setting, .token-keyword { color: #c9a7f5; }
 .token-word { color: #7fd1c7; }

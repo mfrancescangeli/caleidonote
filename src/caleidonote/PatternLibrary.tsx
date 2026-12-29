@@ -1,11 +1,11 @@
 import * as React from 'react';
 import { Button, TextField } from '@material-ui/core';
-import { deletePattern, examples, loadPatterns, NamedPattern, savePattern, scriptExamples } from './savedPatterns';
+import { deletePattern, examples, exerciseExamples, loadPatterns, NamedPattern, savePattern, scriptExamples } from './savedPatterns';
 
 type Props =
 {
     text: string,
-    isScript: boolean,
+    kind: NamedPattern['kind'],
     canSave: boolean,
     onLoad: (pattern: NamedPattern) => void
 };
@@ -17,16 +17,18 @@ type State =
     storageFailed: boolean
 };
 
-// Loads, saves and deletes patterns and scripts by name
+const lists = { example: examples, script: scriptExamples, exercise: exerciseExamples };
+
+// Loads, saves and deletes patterns, scripts and exercises by name
 class PatternLibrary extends React.Component<Props, State>
 {
     state: State = { name: '', saved: loadPatterns(), storageFailed: false };
 
     private onSelect = (event: React.ChangeEvent<HTMLInputElement>) =>
     {
-        const [kind, index] = event.target.value.split(':');
-        const isSaved = kind === 'saved';
-        const pattern = (isSaved ? this.state.saved : kind === 'script' ? scriptExamples : examples)[Number(index)];
+        const [list, index] = event.target.value.split(':');
+        const isSaved = list === 'saved';
+        const pattern = { ...lists, saved: this.state.saved }[list as 'saved' | keyof typeof lists][Number(index)];
         if (pattern)
         {
             this.setState({ name: isSaved ? pattern.name : '' });
@@ -45,8 +47,8 @@ class PatternLibrary extends React.Component<Props, State>
         const name = this.state.name.trim();
         if (name && this.props.canSave)
         {
-            const { text, isScript } = this.props;
-            this.update(() => savePattern(isScript ? { name, text, kind: 'script' } : { name, text }));
+            const { text, kind } = this.props;
+            this.update(() => savePattern(kind ? { name, text, kind } : { name, text }));
         }
     }
 
@@ -74,12 +76,12 @@ class PatternLibrary extends React.Component<Props, State>
     // The list shows the pattern that is in the box, if it is one of them
     private selected = (): string =>
     {
-        const find = (patterns: NamedPattern[]) => patterns.findIndex(p =>
-            p.text === this.props.text && (p.kind === 'script') === this.props.isScript);
-        const saved = find(this.state.saved);
-        const example = find(examples);
-        const script = find(scriptExamples);
-        return saved >= 0 ? `saved:${saved}` : example >= 0 ? `example:${example}` : script >= 0 ? `script:${script}` : '';
+        const { text, kind } = this.props;
+        return Object.entries({ saved: this.state.saved, ...lists }).map(([list, patterns]) =>
+        {
+            const index = patterns.findIndex(p => p.text === text && p.kind === kind);
+            return index >= 0 ? `${list}:${index}` : '';
+        }).find(value => value !== '') || '';
     }
 
     render()
@@ -97,12 +99,13 @@ class PatternLibrary extends React.Component<Props, State>
                     select
                     SelectProps={{ native: true }}
                     InputLabelProps={{ shrink: true }}
-                    inputProps={{ "aria-label": "Load a pattern or a script" }}
+                    inputProps={{ "aria-label": "Load a pattern, a script or an exercise" }}
                     value={this.selected()}
                     onChange={this.onSelect}
                 >
-                    <option value="" disabled>Choose a pattern or a script</option>
+                    <option value="" disabled>Choose what to play</option>
                     {saved.length > 0 && <optgroup label="Saved">{options('saved', saved)}</optgroup>}
+                    <optgroup label="Exercises">{options('exercise', exerciseExamples)}</optgroup>
                     <optgroup label="Example patterns">{options('example', examples)}</optgroup>
                     <optgroup label="Example scripts">{options('script', scriptExamples)}</optgroup>
                 </TextField>

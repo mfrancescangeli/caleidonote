@@ -9,13 +9,17 @@ import PatternGenerator from './PatternGenerator';
 import PatternLibrary from './PatternLibrary';
 import Cheatsheet from './Cheatsheet';
 import CodeEditor from './CodeEditor';
+import ExercisePanel from './ExercisePanel';
+import { Exercise, exerciseScript, readExercise, writeExercise } from './exercise';
 import { theme } from './theme';
 import { insertSnippet, Snippet } from './insertSnippet';
-import { examples, NamedPattern, scriptExamples } from './savedPatterns';
+import { examples, exerciseExamples, NamedPattern, scriptExamples } from './savedPatterns';
 import { cheatsheet, scriptCheatsheet } from './syntaxExamples';
 import ScriptRunner, { ScriptError } from './script/ScriptRunner';
 import { parsePattern } from './pattern/parsePattern';
 import { ParseError } from './pattern/types';
+
+type Mode = 'pattern' | 'script' | 'exercise';
 
 type AppState = {
     zoom: number,
@@ -23,9 +27,10 @@ type AppState = {
     playing: boolean,
     patternText: string,
     patternError: ParseError | null,
-    isScript: boolean,          // which one is in the box and playing
+    mode: Mode,                 // what is shown and playing
     scriptText: string,
-    scriptError: ScriptError | null,
+    exercise: Exercise,
+    scriptError: ScriptError | null,    // of an exercise too, since it plays as a script
     showSyntax: boolean,
     painter: PainterNote | null
 }
@@ -47,7 +52,8 @@ class App extends React.Component<{},AppState>
             playing: true,
             painter: null,
             showSyntax: false,
-            isScript: false,
+            mode: 'pattern',
+            exercise: readExercise(exerciseExamples[0].text),
             scriptText: scriptExamples[0].text,
             scriptError: null,
             ...this.readPattern(examples[0].text)
@@ -79,28 +85,58 @@ class App extends React.Component<{},AppState>
 
     // What was playing goes on until the script has some music. Unlike patterns, scripts do not run
     // while they are being typed: they start again from something new every time
-    private runScript = () =>
+    private run = (code: string) =>
     {
         this.stopScript();
         this.setState({ scriptError: null });
-        const runner: ScriptRunner = new ScriptRunner(this.state.scriptText,
+        const runner: ScriptRunner = new ScriptRunner(code,
             () => this.setState({ painter: new PainterNote(new PatternGenerator(runner.next)) }),
             scriptError => this.setState({ scriptError }));
         this.runner = runner;
     }
 
+    private runScript = () =>
+    {
+        this.run(this.state.scriptText);
+    }
+
     private showScript = () =>
     {
-        if (!this.state.isScript)
+        if (this.state.mode !== 'script')
         {
-            this.cursorPlaced = false;
-            this.setState({ isScript: true }, this.runScript);
+            this.openScript(this.state.scriptText);
         }
+    }
+
+    private openScript = (scriptText: string) =>
+    {
+        this.cursorPlaced = false;
+        this.setState({ mode: 'script', scriptText }, this.runScript);
+    }
+
+    private showExercise = () =>
+    {
+        if (this.state.mode !== 'exercise')
+        {
+            this.setExercise(this.state.exercise);
+        }
+    }
+
+    private setExercise = (exercise: Exercise) =>
+    {
+        this.setState({ mode: 'exercise', exercise });
+        this.run(exerciseScript(exercise));
+    }
+
+    // To see how it is made, and change more than its numbers
+    private exerciseToScript = () =>
+    {
+        this.openScript(exerciseScript(this.state.exercise));
     }
 
     private showPattern = () =>
     {
-        if (this.state.isScript)
+        if (this.state.mode !== 'pattern')
         {
             this.cursorPlaced = false;
             this.stopScript();
@@ -110,13 +146,17 @@ class App extends React.Component<{},AppState>
 
     private onLoad = ({ text, kind }: NamedPattern) =>
     {
-        this.cursorPlaced = false;
         if (kind === 'script')
         {
-            this.setState({ isScript: true, scriptText: text }, this.runScript);
+            this.openScript(text);
+        }
+        else if (kind === 'exercise')
+        {
+            this.setExercise(readExercise(text));
         }
         else
         {
+            this.cursorPlaced = false;
             this.stopScript();
             this.setPattern(text);
         }
@@ -136,11 +176,11 @@ class App extends React.Component<{},AppState>
     };
 
     private setPattern = (text: string) => {
-        this.setState({ ...this.readPattern(text), isScript: false } as AppState);
+        this.setState({ ...this.readPattern(text), mode: 'pattern' } as AppState);
     }
 
     private onPatternChange = (text: string) => {
-        if (this.state.isScript)
+        if (this.state.mode === 'script')
         {
             this.setState({ scriptText: text });
         }
@@ -151,7 +191,7 @@ class App extends React.Component<{},AppState>
     }
 
     private onKeyDown = (event: React.KeyboardEvent) => {
-        if (this.state.isScript && event.key === 'Enter' && (event.ctrlKey || event.metaKey))
+        if (this.state.mode === 'script' && event.key === 'Enter' && (event.ctrlKey || event.metaKey))
         {
             event.preventDefault();
             this.runScript();
@@ -167,7 +207,7 @@ class App extends React.Component<{},AppState>
     }
 
     private onPickSnippet = (snippet: Snippet) => {
-        if (this.state.isScript && snippet.kind === 'pattern')
+        if (this.state.mode === 'script' && snippet.kind === 'pattern')
         {
             this.onLoad({ name: '', text: snippet.text, kind: 'script' });
             return;
@@ -189,21 +229,29 @@ class App extends React.Component<{},AppState>
         {
             const cursor = edit.start + edit.text.length;
             const after = text.slice(0, edit.start) + edit.text + text.slice(edit.end);
-            this.setState((this.state.isScript ? { scriptText: after } : this.readPattern(after)) as AppState,
+            this.setState((this.state.mode === 'script' ? { scriptText: after } : this.readPattern(after)) as AppState,
                 () => box.setSelectionRange(cursor, cursor));
         }
     }
 
     render()
     {
-        const { patternText, patternError, painter, showSyntax, isScript, scriptText, scriptError } = this.state;
-        const error = isScript
+        const { patternText, patternError, painter, showSyntax, mode, scriptText, scriptError, exercise } = this.state;
+        const isScript = mode === 'script';
+        const error = mode !== 'pattern'
             ? scriptError && (scriptError.line ? `Line ${scriptError.line}: ` : '') + scriptError.message
             : patternError && `Line ${patternError.line}, column ${patternError.column}: ${patternError.message}`;
         const text = isScript ? scriptText : patternText;
+        const modeButton = (name: string, itsMode: Mode, show: () => void) =>
+            <Button variant={mode === itsMode ? "outlined" : "text"} aria-pressed={mode === itsMode} onClick={show}>{name}</Button>;
         return (
             <MuiThemeProvider theme={theme}>
-                <PatternLibrary text={text} isScript={isScript} canSave={isScript || patternError === null} onLoad={this.onLoad}/>
+                <PatternLibrary
+                    text={mode === 'exercise' ? writeExercise(exercise) : text}
+                    kind={mode === 'pattern' ? undefined : mode}
+                    canSave={mode !== 'pattern' || patternError === null}
+                    onLoad={this.onLoad}
+                />
                 <div className="controls">
                     <Button variant="contained" color="primary" onClick={this.onTogglePlay} aria-label={this.state.playing?"Pause":"Play"}>{this.state.playing?<FaPause/>:<FaPlay/>}</Button>
                     <SimpleSlider name="Speed" min={10} max={1000} value={this.state.speed} onChange={this.onSpeedChange}/>
@@ -212,14 +260,17 @@ class App extends React.Component<{},AppState>
                 {/* below the sliders: its height follows the zoom, and would move them during a drag */}
                 {painter && <Scroller zoom={this.state.zoom} speed={this.state.speed} playing={this.state.playing} painter={painter}/>}
                 <div className="editorBar">
-                    <Button variant={isScript ? "text" : "outlined"} aria-pressed={!isScript} onClick={this.showPattern}>Pattern</Button>
-                    <Button variant={isScript ? "outlined" : "text"} aria-pressed={isScript} onClick={this.showScript}>Script</Button>
+                    {modeButton('Pattern', 'pattern', this.showPattern)}
+                    {modeButton('Script', 'script', this.showScript)}
+                    {modeButton('Exercise', 'exercise', this.showExercise)}
                     {isScript && <Button variant="contained" color="primary" title="Ctrl+Enter" onClick={this.runScript}>Run</Button>}
-                    <Button className="syntaxButton" color="primary" onClick={this.onToggleSyntax} aria-expanded={showSyntax}>
-                        {showSyntax ? "Hide syntax" : "Syntax"}
-                    </Button>
+                    {mode === 'exercise'
+                        ? <Button className="syntaxButton" color="primary" onClick={this.exerciseToScript}>Open as script</Button>
+                        : <Button className="syntaxButton" color="primary" onClick={this.onToggleSyntax} aria-expanded={showSyntax}>
+                            {showSyntax ? "Hide syntax" : "Syntax"}
+                        </Button>}
                 </div>
-                <CodeEditor
+                {mode === 'exercise' ? <ExercisePanel exercise={exercise} error={error} onChange={this.setExercise}/> : <CodeEditor
                     label={isScript ? "Script" : "Pattern"}
                     text={text}
                     isScript={isScript}
@@ -229,8 +280,8 @@ class App extends React.Component<{},AppState>
                     onChange={this.onPatternChange}
                     onFocus={this.onPatternFocus}
                     onKeyDown={this.onKeyDown}
-                />
-                {showSyntax && <Cheatsheet sections={isScript ? scriptCheatsheet : cheatsheet} isScript={isScript} onPick={this.onPickSnippet}/>}
+                />}
+                {showSyntax && mode !== 'exercise' && <Cheatsheet sections={isScript ? scriptCheatsheet : cheatsheet} isScript={isScript} onPick={this.onPickSnippet}/>}
             </MuiThemeProvider>
         );
     }

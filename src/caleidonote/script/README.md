@@ -20,6 +20,7 @@ Without `forever`, the whole script is repeated.
 | `set(options)` | options for everything after it |
 | `chords('Dm7 G7 Cmaj7', semitones)` | chords by name, one for each bar. `'Dm7 G7 \| Cmaj7'` puts two in the first bar. `semitones` moves them |
 | `chordsIn('F')` | the seven chords of a key, or of a minor one (`'Dm'`) |
+| `scaleIn('F', 'C a')` | the notes of a key between two notes, for example for `walk` |
 | `randomChord('maj7 m7 7')` | any root with one of these types |
 | `line(chords, options)` | a melody on chords, to use as the notes of `bar` |
 | `approach(note)` | a note a semitone below or above |

@@ -40,6 +40,7 @@ fetches one more Symbol. Generators are lazy `function*`s, so infinite loops are
 | `Cheatsheet.tsx`, `syntaxExamples.ts` | Syntax panel, and its contents |
 | `CodeEditor.tsx`, `Highlighted.tsx`, `highlight.ts` | Pattern and script box, with syntax colours. New script functions go in `highlight.ts` too |
 | `theme.ts`, `App.css` | Colours: the score is drawn with the ones in `theme.ts` |
+| `exercise.ts`, `ExercisePanel.tsx` | Exercises: a few difficulty numbers that are turned into a script. Levels are lists in `exercise.ts` |
 | `insertSnippet.ts` | Where a clicked example goes in the pattern text |
 | `PatternLibrary.tsx` | Load, save and delete controls, at the top of the page |
 | `savedPatterns.ts` | Built-in examples (the first is the default) and saved patterns, in `localStorage` |

@@ -1,5 +1,7 @@
-// kind: left out for a pattern
-export type NamedPattern = { name: string, text: string, kind?: 'script' };
+import { writeExercise } from './exercise';
+
+// kind: left out for a pattern. The text of an exercise is its numbers: see exercise.ts
+export type NamedPattern = { name: string, text: string, kind?: 'script' | 'exercise' };
 
 const storageKey = 'caleidonote.patterns';
 
@@ -31,6 +33,20 @@ export const examples: NamedPattern[] =
             '"Cmaj7" e2d cB c8 ||',
         ].join('\n')
     },
+];
+
+const exercise = (name: string, rhythm: number, notes: number, keys: number, range: number, beats = 4): NamedPattern =>
+    ({ name, kind: 'exercise', text: writeExercise({ rhythm, notes, keys, range, beats, signature: true }) });
+
+export const exerciseExamples: NamedPattern[] =
+[
+    exercise('1. First notes', 1, 1, 1, 1),
+    exercise('2. Quavers in easy keys', 2, 1, 2, 2),
+    exercise('3. Small leaps in three', 2, 2, 3, 3, 3),
+    exercise('4. Dotted rhythms and chord notes', 3, 3, 3, 3),
+    exercise('5. ii-V-I with approach notes', 3, 4, 4, 3),
+    exercise('6. Semiquavers and triplets', 4, 4, 4, 4),
+    exercise('7. Everything at once', 5, 5, 5, 5),
 ];
 
 export const scriptExamples: NamedPattern[] =

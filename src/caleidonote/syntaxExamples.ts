@@ -135,6 +135,7 @@ export const scriptCheatsheet: Section[] =
         entries: [
             entry('code', ["bar('x4 x4 x4 x4', 'D F A c', { chord: 'Dm7' });"], 'writes the name; \'Dm7 G7\' share the bar'),
             entry('code', ["chords('Dm7')[0].notes", "chords('Dm7')[0].scale"], 'the notes of a chord, and of its scale'),
+            entry('code', ["walk(scaleIn('F', 'C a'), 2)"], 'a melody on the notes of a key, from a lowest to a highest one'),
             entry('code', ["approach('E')"], 'a semitone below or above a note'),
         ]
     },

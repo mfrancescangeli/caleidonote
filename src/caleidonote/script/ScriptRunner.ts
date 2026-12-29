@@ -46,7 +46,7 @@ export function toRepetition(item: ScriptItem): Repetition
     return { ...generatePattern({ groups, signature, lick }).next().value, meter: item.meter };
 }
 
-const createDefaultWorker = () => new Worker(`${process.env.PUBLIC_URL}/scriptWorker.js?v=2`);
+const createDefaultWorker = () => new Worker(`${process.env.PUBLIC_URL}/scriptWorker.js?v=3`);
 
 // Runs a script in a worker, and keeps some music ready so that the score never has to wait
 export class ScriptRunner
