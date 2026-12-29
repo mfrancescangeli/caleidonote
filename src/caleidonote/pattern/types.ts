@@ -42,7 +42,9 @@ export type Pattern =
 {
     // outermost (slowest) first; settings in the same group change together
     groups: Setting[][],
-    lick: LickItem[]
+    lick: LickItem[],
+    // the key the lick is written in, for the key signature: fifths above C (F is -1). null shows none
+    signature: number | null
 };
 
 // line and column start from 1

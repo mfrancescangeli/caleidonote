@@ -1,4 +1,4 @@
-import { chordTypes, majorScale, modes } from './music';
+import { chordTypes, fifths, majorScale, modes } from './music';
 import { closest, closestChord, didYouMean } from './suggest';
 import { AutoChordItem, BarStyle, ChordItem, Key, LickItem, Mode, NoteItem, Order, ParseResult, Setting, Tuplet } from './types';
 
@@ -6,6 +6,8 @@ const maxValues = 200;
 const letters = 'CDEFGAB';
 const orders: Order[] = ['pingpong', 'shuffle', 'random'];
 const settingNames = ['key', 'mode', 'move', 'transpose'];
+// these have a single value, so they are read separately
+const otherNames = ['L', 'signature'];
 
 const chromaticTones = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 const toneSets: { [name: string]: number[] } =
@@ -92,7 +94,7 @@ function lickHint(line: string, index: number): string
 {
     const found = line[index];
     const firstWord = /^\s*([A-Za-z]{3,})(?=\s)/.exec(line);
-    const setting = firstWord && closest(firstWord[1], settingNames);
+    const setting = firstWord && closest(firstWord[1], settingNames.concat('signature'));
     const note = /[A-Ga-g]$/.exec(line.slice(0, index));
     if (setting)
     {
@@ -200,7 +202,7 @@ function parseSetting(text: string, column: number): Setting
     const name = m[1].toLowerCase();
     if (!settingNames.includes(name))
     {
-        throw new PatternError(`Unknown setting "${m[1]}"${didYouMean(closest(m[1], settingNames.concat('L')))}`, column);
+        throw new PatternError(`Unknown setting "${m[1]}"${didYouMean(m[1] === 'K' ? 'signature' : closest(m[1], settingNames.concat(otherNames)))}`, column);
     }
 
     const tokens: Token[] = [];
@@ -249,6 +251,27 @@ function parseSetting(text: string, column: number): Setting
         default:
             return { name: 'transpose', order, values: toneSet || parseNumbers(tokens, Object.keys(toneSets)) };
     }
+}
+
+// The key the lick is written in, as fifths above C
+function parseSignature(line: string): number
+{
+    const value = line.slice(line.indexOf(':') + 1).trim();
+    const column = line.indexOf(':') + 2 + /^\s*/.exec(line.slice(line.indexOf(':') + 1))![0].length;
+    const m = /^([A-G][#b]?) ?(m|min|minor|major)?$/.exec(value);
+    if (!m)
+    {
+        const upper = value.slice(0, 1).toUpperCase() + value.slice(1);
+        const hint = upper !== value && /^[A-G][#b]?m?$/.test(upper) ? didYouMean(upper) : '';
+        throw new PatternError(`Expected one key, like "signature: C" or "signature: Am"${hint}`, value ? column : 1);
+    }
+    const minor = !!m[2] && m[2] !== 'major';
+    const count = fifths(parseKey(m[1], true) as Key) - (minor ? 3 : 0);
+    if (Math.abs(count) > 7)
+    {
+        throw new PatternError(`"${value}" would need ${Math.abs(count)} ${count > 0 ? 'sharps' : 'flats'}, and there are only 7`, column);
+    }
+    return count;
 }
 
 const isPowerOfTwo = (n: number) => n > 0 && Math.log2(n) % 1 === 0;
@@ -436,6 +459,7 @@ export function parsePattern(text: string): ParseResult
     const lines = text.split(/\r?\n/).map(line => line.replace(/%.*$/, ''));
     const groups: Setting[][] = [];
     const lick = new LickParser();
+    let signature: number | null = null;
     let row = 0;
     try
     {
@@ -451,6 +475,14 @@ export function parsePattern(text: string): ParseResult
                     throw new PatternError('Expected a length from 1/1 to 1/64, like "L: 1/16"', 1);
                 }
                 lick.setBaseLength(Number(m[1]));
+            }
+            else if (setting && setting[1].toLowerCase() === 'signature')
+            {
+                if (signature !== null)
+                {
+                    throw new PatternError('"signature" is set twice', 1);
+                }
+                signature = parseSignature(line);
             }
             else if (setting)
             {
@@ -475,7 +507,7 @@ export function parsePattern(text: string): ParseResult
         }
         row = lines.length - 1;
         lick.finish(lines[row].length + 1);
-        return { ok: true, pattern: { groups, lick: lick.items } };
+        return { ok: true, pattern: { groups, lick: lick.items, signature } };
     }
     catch (e)
     {

@@ -41,6 +41,8 @@ Not supported: chords as stacked notes, repeats, rests or bar lines inside tuple
 | `move:` | the starting degree, staying in the scale | numbers; 1 is one scale step up |
 | `transpose:` | everything, in semitones | numbers, or `chromatic` `fourths` `fifths` |
 
+`signature:` is not one of them: it changes nothing in the music, see Key signature below.
+
 Numbers can be ranges: `0..7`, `7..0`, `0..12 by 2`.
 
 End the list with an order: `pingpong` (there and back), `shuffle` (each once, then reshuffle)
@@ -60,6 +62,23 @@ was sharp or flat earlier in the bar, or in the repetition if the lick has no ba
 
 A key you name keeps its name, unless its scale would need double sharps or flats, which cannot
 be drawn. Otherwise the name with the fewest accidentals wins.
+
+## Key signature
+
+Without `signature:` none is drawn, and every sharp and flat is written next to its note.
+
+    signature: Am
+    transpose: 0..11 shuffle
+
+`signature:` says which major or minor key the lick is written in (not the one it is moved to).
+The signature then moves with the notes, through `key`, `mode` and `transpose`, and is drawn at the
+start of every repetition; naturals cancel the last one when going to C major. Only notes outside
+the key get a sign, which holds until the bar line, the next signature, or the end of the
+repetition if there are no bar lines.
+
+The notes are still typed with their own sharps and flats, whatever the signature: in
+`signature: G`, `F` is F natural and `^F` is F sharp. The line only changes how notes are written,
+including names: the key with the smallest signature wins, so G# major becomes Ab.
 
 ## Code
 

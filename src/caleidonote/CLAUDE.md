@@ -53,7 +53,7 @@ fetches one more Symbol. Generators are lazy `function*`s, so infinite loops are
 | `Queue.tsx` | Fixed-size ring buffer; does not check for overflow |
 | `pattern/` | Text notation for patterns: parser and note generator, no drawing. See `pattern/README.md` |
 | `PaintElements/glyphs.ts` | Outlines of the music symbols, from the font Bravura (OFL licence, in `public/`). `drawGlyph` in `DrawUtils.tsx` draws them |
-| `PaintElements/` | Drawable `Symbol`s: Note, Rest, Bar, Chord, Beam, BeamUnderBeam, Tie, NPlet, Staff |
+| `PaintElements/` | Drawable `Symbol`s: Note, Rest, Bar, Signature, Chord, Beam, BeamUnderBeam, Tie, NPlet, Staff |
 
 Unused leftovers: `*.js_`, `index.html`, `Ols`, `Slider.tsx`, `PaintElements/PaintElement.tsx`.
 
@@ -61,7 +61,7 @@ Unused leftovers: `*.js_`, `index.html`, `Ols`, `Slider.tsx`, `PaintElements/Pai
 
 - **Pitch** is a diatonic degree (C=0 ... B=6, +7 per octave) plus `alt` (-1 flat, +1 sharp).
   `transpose` is in semitones. `NoteCreator.deg()` applies it and picks the spelling from
-  `transposePreferredNote`. Pitch 0 is middle C on a treble staff (no clef is drawn).
+  `transposePreferredNote`. Pitch 0 is middle C on a treble staff.
 - **Duration** is `power`, a power of two: 0 whole, -2 quarter, -4 sixteenth. Use `nc.length(16)`.
 - **Coordinates**: `context.space` (10) is the gap between staff lines. y=0 is the middle line.
   `centerX`/`centerY` are absolute; `bb` is relative to them.

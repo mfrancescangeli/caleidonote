@@ -1,9 +1,10 @@
-import { chooseTonic, chordOnStep, drawable, major, scalePitch } from './music';
+import { chooseTonic, chordOnStep, drawable, fifths, major, modeSignature, scalePitch } from './music';
 import { generateSteps, Random, Step } from './sequence';
-import { LickItem, Mode, Pattern, Pitch, PlayedItem } from './types';
+import { Mode, Pattern, Pitch, PlayedItem } from './types';
 
-// One repetition of the lick, with the final pitches
-export type Repetition = { tonic: Pitch, mode: Mode, move: number, items: PlayedItem[] };
+// One repetition of the lick, with the final pitches.
+// signature: number of sharps, or of flats if negative; null if it is not to be shown
+export type Repetition = { tonic: Pitch, mode: Mode, move: number, signature: number | null, items: PlayedItem[] };
 
 const initial: Step =
 {
@@ -18,10 +19,11 @@ function alter(pitch: Pitch, alt: number): Pitch
     return drawable({ degree: pitch.degree, alt: pitch.alt + alt });
 }
 
-function play(lick: LickItem[], step: Step): Repetition
+function play({ lick, signature: written }: Pattern, step: Step): Repetition
 {
     const { mode, move } = step;
-    const tonic = chooseTonic(step.key, step.transpose, mode);
+    const tonic = chooseTonic(step.key, step.transpose, mode, written);
+    const signature = written === null ? null : written + fifths(tonic) + modeSignature(mode);
     const autoChord = chordOnStep(mode, move);
     const items: PlayedItem[] = [];
     lick.forEach(item =>
@@ -47,7 +49,7 @@ function play(lick: LickItem[], step: Step): Repetition
                 break;
         }
     });
-    return { tonic, mode, move, items };
+    return { tonic, mode, move, signature, items };
 }
 
 // Endless: ask for one repetition at a time
@@ -55,6 +57,6 @@ export function* generatePattern(pattern: Pattern, random: Random = Math.random)
 {
     for (const step of generateSteps(pattern.groups, initial, random))
     {
-        yield play(pattern.lick, step);
+        yield play(pattern, step);
     }
 }

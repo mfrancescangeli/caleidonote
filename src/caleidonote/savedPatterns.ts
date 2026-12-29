@@ -19,6 +19,17 @@ export const examples: NamedPattern[] =
             '"Cmaj7" g e c8 ||',
         ].join('\n')
     },
+    {
+        name: 'Longer pattern with key signature',
+        text: [
+            '% the notes are written in C, and so is the signature',
+            'signature: C',
+            'transpose: -5..6 shuffle',
+            '"Dm7" D2F Ac BA G^F |',
+            '"G7" G2B df _a4 g |',
+            '"Cmaj7" e2d cB c8 ||',
+        ].join('\n')
+    },
 ];
 
 function isNamedPattern(value: any): value is NamedPattern

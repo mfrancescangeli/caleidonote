@@ -7,6 +7,7 @@ import Chord from './PaintElements/Chord';
 import NPlet from './PaintElements/NPlet';
 import Note from './PaintElements/Note';
 import Rest from './PaintElements/Rest';
+import Signature from './PaintElements/Signature';
 import Tie from './PaintElements/Tie';
 
 const generator = text => new PatternGenerator(parsePattern(text).pattern, () => 0);
@@ -209,5 +210,59 @@ describe('stems, beams, brackets and ties', () =>
         expect(above('C16-C')).toBe(false);
         // here the first stem goes up, for its beam, and the second down
         expect(above('CB- B4')).toBe(true);
+    });
+});
+
+describe('key signature', () =>
+{
+    const signs = (text, amount) => fetch(generator(text), 60).filter(s => s instanceof Note).slice(0, amount)
+        .map(n => n.natural ? '=' : n.alt > 0 ? '^' : n.alt < 0 ? '_' : '.').join('');
+    const signatures = (text, amount = 60) => fetch(generator(text), amount).filter(s => s instanceof Signature);
+
+    it('is not drawn unless asked for', () =>
+    {
+        expect(signatures('key: D\nCDEF')).toEqual([]);
+        expect(signs('key: D\nE4 B E', 3)).toBe('^^^');
+    });
+
+    it('is drawn at every repetition, and cancelled by naturals', () =>
+    {
+        const drawn = signatures('signature: C\ntranspose: 0 3 0 7\nC4 D |', 40).slice(0, 5);
+        expect(drawn.map(s => [s.glyph, s.pitches.length])).toEqual([
+            ['accidentalFlat', 3], ['accidentalNatural', 3], ['accidentalSharp', 1], ['accidentalNatural', 1], ['accidentalFlat', 3]]);
+        expect(drawn[0].pitches).toEqual([6, 9, 5]);
+        expect(drawn[2].pitches).toEqual([10]);
+    });
+
+    it('leaves signs only on notes outside the key, until the bar line', () =>
+    {
+        expect(signs('signature: G\n^F4 G F F ^F ^F | F | ^F |', 8)).toBe('..=.^.=.');
+        expect(signs('signature: F\n_B4 B B _B |', 4)).toBe('.=._');
+        // in the next repetition too
+        expect(signs('signature: G\nF4 ^F |', 4)).toBe('=^=^');
+        // without bar lines each repetition starts again
+        expect(signs('signature: C\n^F4 F ^F', 6)).toBe('^=^^=^');
+    });
+
+    it('does not repeat signs after a tie, but does after the bar line', () =>
+    {
+        expect(signs('signature: C\n^F4-^F ^F | G |', 4)).toBe('^...');
+        expect(signs('signature: C\n^F4-|^F ^F |', 3)).toBe('^.^');
+    });
+
+    it('has room on both sides', () =>
+    {
+        const symbols = fetch(generator('signature: C\ntranspose: 0..11\n^C4 _D |'), 80);
+        // the last few may have been fetched without their notes
+        symbols.slice(0, 70).forEach((s, i) =>
+        {
+            if (s instanceof Signature)
+            {
+                const before = symbols.slice(0, i).filter(o => !(o instanceof Signature));
+                before.forEach(o => expect(o.centerX + o.bb.right()).toBeLessThan(left(s)));
+                const note = symbols.slice(i).find(o => o instanceof Note);
+                expect(note.centerX + (note.signLeft() || 0) - (s.centerX + s.bb.right())).toBeGreaterThan(3);
+            }
+        });
     });
 });

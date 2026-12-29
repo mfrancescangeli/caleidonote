@@ -91,8 +91,8 @@ export function insertSnippet(text: string, selection: Selection, snippet: Snipp
 
         case 'order':
         {
-            // L: is a single length, so it has no order
-            const ordered = settings.filter(s => s.name !== 'L');
+            // these have a single value, so no order
+            const ordered = settings.filter(s => s.name !== 'L' && s.name.toLowerCase() !== 'signature');
             const target = ordered.find(s => s.start <= selection.start && selection.start <= s.end) || ordered.pop();
             if (!target)
             {

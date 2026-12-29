@@ -57,6 +57,14 @@ export const cheatsheet: Section[] =
         ]
     },
     {
+        title: 'Key signature, for longer patterns',
+        entries: [
+            entry('setting', ['signature: C', 'signature: F', 'signature: Am'],
+                'shows the signature. Say which key you wrote the notes in: it is transposed with them'),
+            entry('notes', ['|'], 'a sharp, flat or natural holds until the bar line'),
+        ]
+    },
+    {
         title: 'Order',
         entries: [
             entry('order', ['pingpong'], 'there and back'),

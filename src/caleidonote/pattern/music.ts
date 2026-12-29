@@ -51,16 +51,54 @@ export function scalePitch(tonic: Pitch, mode: Mode, step: number): Pitch
     return spellAs(tone, tonic.degree + step);
 }
 
+const letterFifths = [0, 2, 4, -1, 1, 3, 5];
+
+// How many fifths a note is above C: the sharps of its major key, or its flats if negative
+export function fifths({ degree, alt }: Pitch): number
+{
+    return letterFifths[mod(degree, 7)] + 7 * alt;
+}
+
+// F C G D A E B, the order in which sharps are added. Flats go the other way
+const sharpOrder = [3, 0, 4, 1, 5, 2, 6];
+
+// The degrees (C=0 ... B=6) that a key signature alters, in the order they are written
+export function signatureDegrees(signature: number): number[]
+{
+    const order = signature > 0 ? sharpOrder : sharpOrder.slice().reverse();
+    return order.slice(0, Math.abs(signature));
+}
+
+const modeFifths: [string, number][] =
+[
+    ['major', 0], ['mixolydian', -1], ['dorian', -2], ['minor', -3], ['lydian', 1], ['phrygian', -4], ['locrian', -5]
+];
+
+// What a mode adds to the signature of the major key on the same tonic.
+// Scales without a signature of their own take the one of the most similar mode
+export function modeSignature(mode: Mode): number
+{
+    if (mode.name.endsWith('minor'))
+    {
+        return -3;
+    }
+    const shared = (name: string) => modes[name].filter((tone, i) => tone === mode.scale[i]).length;
+    return modeFifths.reduce((best, next) => shared(next[0]) > shared(best[0]) ? next : best)[1];
+}
+
 function accidentals(tonic: Pitch, mode: Mode): { count: number, canDraw: boolean }
 {
     const alts = mode.scale.map((_, step) => Math.abs(scalePitch(tonic, mode, step).alt));
     return { count: alts.reduce((a, b) => a + b, 0), canDraw: Math.max(...alts) <= 1 };
 }
 
-// Moves the key by some semitones, and names it so that the scale is as easy to read as possible
-export function chooseTonic(key: Key, transpose: number, mode: Mode): Pitch
+// Moves the key by some semitones, and names it so that the scale is as easy to read as possible.
+// With a key signature, it is the signature that has to be easy: written is the one of the lick as typed
+export function chooseTonic(key: Key, transpose: number, mode: Mode, written: number | null = null): Pitch
 {
-    if (key.fixedSpelling && transpose === 0 && accidentals(key, mode).canDraw)
+    const signature = (tonic: Pitch) => fifths(tonic) + (written || 0) + modeSignature(mode);
+    const fits = written === null ? accidentals(key, mode).canDraw : Math.abs(signature(key)) <= 7;
+    if (key.fixedSpelling && transpose === 0 && fits)
     {
         return { degree: key.degree, alt: key.alt };
     }
@@ -72,6 +110,18 @@ export function chooseTonic(key: Key, transpose: number, mode: Mode): Pitch
     for (let degree = octaveStart - 1; degree <= octaveStart + 7; ++degree)
     {
         const tonic = spellAs(tone, degree);
+        if (written !== null)
+        {
+            // the tonic is where C goes, so it can be a double flat that is never drawn:
+            // F# major up to Ab moves C to Ebb
+            const size = Math.abs(signature(tonic)) + (signature(tonic) > 0 ? 0.5 : 0);
+            if (size < bestCost)
+            {
+                best = tonic;
+                bestCost = size;
+            }
+            continue;
+        }
         if (Math.abs(tonic.alt) > 1)
         {
             continue;

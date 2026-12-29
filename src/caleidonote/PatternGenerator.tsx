@@ -3,7 +3,9 @@ import { NoteCreator } from './NoteCreator';
 import Beam from './PaintElements/Beam';
 import Note from './PaintElements/Note';
 import Symbol from './PaintElements/Symbol';
+import { mod } from './PaintElements/Utils';
 import { generatePattern, Repetition } from './pattern/generatePattern';
+import { signatureDegrees } from './pattern/music';
 import { Random } from './pattern/sequence';
 import { Pattern } from './pattern/types';
 import { noteSpacing } from './spacing';
@@ -25,6 +27,7 @@ export class PatternGenerator implements Generator
     private nextChordX = 0;
     // the last sharp or flat of each degree in the current bar
     private altInBar: { [degree: number]: number } = {};
+    private signature = 0;
 
     constructor(pattern: Pattern, random?: Random)
     {
@@ -54,7 +57,15 @@ export class PatternGenerator implements Generator
         this.pending.forEach(s => { s.centerX += offset; });
     }
 
-    private layOut = ({ items }: Repetition): Symbol[] =>
+    // Whether a note needs a sign, with a key signature: only if it is not what one would read without
+    private needsSign = (degree: number, alt: number, signature: number): boolean =>
+    {
+        const inSignature = signatureDegrees(signature).includes(mod(degree, 7)) ? Math.sign(signature) : 0;
+        const inBar = this.altInBar[degree];
+        return alt !== (inBar === undefined ? inSignature : inBar);
+    }
+
+    private layOut = ({ items, signature }: Repetition): Symbol[] =>
     {
         const creator = this.creator;
         const symbols: Symbol[] = [];
@@ -66,6 +77,14 @@ export class PatternGenerator implements Generator
         // without bar lines, each repetition is read on its own
         if (!items.some(item => item.kind === 'bar'))
         {
+            this.altInBar = {};
+        }
+
+        // C major has nothing to write, unless there are sharps or flats to cancel
+        if (signature !== null && (signature !== 0 || this.signature !== 0))
+        {
+            symbols.push(creator.createSignature(signature, this.signature));
+            this.signature = signature;
             this.altInBar = {};
         }
 
@@ -125,9 +144,20 @@ export class PatternGenerator implements Generator
             const [note] = Array.from(creator.generateNote(item.degree, item.alt,
                 noteSpacing(item.denominator, item.dots, item.tuplet)));
             symbols.push(note);
-            // sharps and flats are always written, so only going back to a plain note needs a sign
-            note.natural = item.alt === 0 && !!this.altInBar[item.degree] && !tieFrom;
-            this.altInBar[item.degree] = item.alt;
+            if (signature === null)
+            {
+                // sharps and flats are always written, so only going back to a plain note needs a sign
+                note.natural = item.alt === 0 && !!this.altInBar[item.degree] && !tieFrom;
+                this.altInBar[item.degree] = item.alt;
+            }
+            else if (!tieFrom)
+            {
+                const signed = this.needsSign(item.degree, item.alt, signature);
+                note.natural = signed && item.alt === 0;
+                note.alt = signed ? item.alt : 0;
+                // a tied note does not count: its sign is not valid after the next bar line
+                this.altInBar[item.degree] = item.alt;
+            }
             if (tieFrom)
             {
                 ties.push([tieFrom, note]);

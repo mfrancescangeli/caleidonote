@@ -6,6 +6,7 @@ import Rest from './PaintElements/Rest'
 import Chord, {ChordType} from './PaintElements/Chord'
 import Tie from './PaintElements/Tie'
 import Bar from './PaintElements/Bar'
+import Signature from './PaintElements/Signature'
 import { BarStyle } from './pattern/types'
 import NPlet from './PaintElements/NPlet'
 import Symbol from './PaintElements/Symbol'
@@ -161,6 +162,16 @@ export class NoteCreator
         // leaves room for a sharp or flat
         this.moveCursor(this.context.space * 2.5);
         return bar;
+    }
+
+    // previous: the signature that this one replaces
+    createSignature = (signature: number, previous: number)=>
+    {
+        const { space } = this.context;
+        const symbol = new Signature(signature, previous, this.cursor - 1.5 * space, this.context);
+        // leaves room for a sharp or flat
+        this.cursor = symbol.centerX + symbol.bb.right() + 3 * space;
+        return symbol;
     }
 
     createTie = (from: Note, to: Note)=>

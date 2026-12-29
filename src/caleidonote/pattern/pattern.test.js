@@ -1,6 +1,6 @@
 import { parsePattern } from './parsePattern';
 import { generatePattern } from './generatePattern';
-import { modes, toTone } from './music';
+import { modes, signatureDegrees, toTone } from './music';
 import { NoteCreator } from '../NoteCreator';
 import { ChordType } from '../PaintElements/Chord';
 
@@ -249,6 +249,14 @@ describe('errors', () =>
         ['C-D', 1, 3, 'same note'],
         ['C-', 1, 3, 'same note'],
         ['"Hm" C', 1, 1, 'Unknown chord'],
+        ['signature: H\nC', 1, 12, 'Expected one key'],
+        ['signature: C G\nC', 1, 12, 'Expected one key'],
+        ['signature:\nC', 1, 1, 'Expected one key'],
+        ['signature: am\nC', 1, 12, 'Did you mean "Am"'],
+        ['signature: Dbm\nC', 1, 12, '8 flats'],
+        ['signature: C\nsignature: G\nC', 2, 1, 'set twice'],
+        ['K: C\nC', 1, 1, 'Did you mean "signature"'],
+        ['signatur: C\nC', 1, 1, 'Did you mean "signature"'],
     ];
 
     cases.forEach(([text, line, column, message]) =>
@@ -259,6 +267,62 @@ describe('errors', () =>
             expect(result.ok).toBe(false);
             expect(result.error).toMatchObject({ line, column });
             expect(result.error.message).toContain(message);
+        });
+    });
+});
+
+describe('key signature', () =>
+{
+    const signatures = (text, count) => run(text, count).map(r => r.signature);
+
+    it('is there only when asked for', () =>
+    {
+        expect(signatures('key: F\nC', 1)).toEqual([null]);
+        expect(['C', 'F', 'Bb', 'D', 'Am', 'F#m', 'C minor', 'C#', 'Cb'].map(k => signatures(`signature: ${k}\nC`, 1)[0]))
+            .toEqual([0, -1, -2, 2, 0, 3, -3, 7, -7]);
+    });
+
+    it('is transposed with the notes', () =>
+    {
+        expect(signatures('signature: C\ntranspose: 0..11\nC', 12)).toEqual([0, -5, 2, -3, 4, -1, -6, 1, -4, 3, -2, 5]);
+        expect(signatures('signature: C\nkey: F Bb\nC', 2)).toEqual([-1, -2]);
+    });
+
+    it('follows the mode', () =>
+    {
+        expect(signatures('signature: C\nkey: D G C & mode: dorian mixolydian ionian\nC', 3)).toEqual([0, 0, 0]);
+        expect(signatures('signature: C\nkey: A\nmode: harmonicminor [1 2 b3 4 5 6 b7]\nC', 2)).toEqual([0, 1]);
+    });
+
+    it('never changes the music, only the names of the notes', () =>
+    {
+        const lick = '^FCDEF^GA_BB^c_e"D7"_D';
+        const settings = ['transpose: -12..12', 'key: chromatic\nmove: 0..6', 'key: fourths\nmode: dorian lydian locrian melodicminor'];
+        const tones = text => run(text, 80).map(r => r.items.filter(i => i.kind === 'note' || i.kind === 'chord').map(toTone).join(' ')).join('\n');
+        settings.forEach(setting =>
+        {
+            const expected = tones(`${setting}\n${lick}`);
+            ['C', 'F#', 'C#', 'Cb', 'Am', 'A#m', 'Abm', 'E'].forEach(key =>
+            {
+                const text = `signature: ${key}\n${setting}\n${lick}`;
+                expect(tones(text)).toBe(expected);
+                expect(Math.max(...run(text, 80).map(r => Math.abs(r.signature)))).toBeLessThanOrEqual(7);
+            });
+        });
+    });
+
+    it('agrees with the notes: a major scale is all inside its key', () =>
+    {
+        // every major scale, written with its own accidentals, in every transposition
+        const scales = { C: 'CDEFGAB', 'F#': '^F^G^AB^c^d^e', Gb: '_G_A_B_c_d_ef', E: 'E^F^GAB^c^d', 'C#': '^C^D^E^F^G^A^B', Cb: '_C_D_E_F_G_A_B' };
+        Object.keys(scales).forEach(key =>
+        {
+            run(`signature: ${key}\ntranspose: -11..12\n${scales[key]}`, 24).forEach(({ signature, items }) =>
+            {
+                const altered = signatureDegrees(signature);
+                expect(items.map(i => i.alt)).toEqual(items.map(({ degree }) =>
+                    altered.includes((degree + 70) % 7) ? Math.sign(signature) : 0));
+            });
         });
     });
 });
