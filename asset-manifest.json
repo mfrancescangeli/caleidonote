@@ -1,22 +1,22 @@
 {
   "files": {
-    "main.css": "/caleidonote/static/css/main.e5eb1134.chunk.css",
-    "main.js": "/caleidonote/static/js/main.e4493fbb.chunk.js",
-    "main.js.map": "/caleidonote/static/js/main.e4493fbb.chunk.js.map",
+    "main.css": "/caleidonote/static/css/main.e45af3b6.chunk.css",
+    "main.js": "/caleidonote/static/js/main.192c16a9.chunk.js",
+    "main.js.map": "/caleidonote/static/js/main.192c16a9.chunk.js.map",
     "runtime-main.js": "/caleidonote/static/js/runtime-main.11e2310d.js",
     "runtime-main.js.map": "/caleidonote/static/js/runtime-main.11e2310d.js.map",
-    "static/js/2.7298e16e.chunk.js": "/caleidonote/static/js/2.7298e16e.chunk.js",
-    "static/js/2.7298e16e.chunk.js.map": "/caleidonote/static/js/2.7298e16e.chunk.js.map",
+    "static/js/2.5f6e1952.chunk.js": "/caleidonote/static/js/2.5f6e1952.chunk.js",
+    "static/js/2.5f6e1952.chunk.js.map": "/caleidonote/static/js/2.5f6e1952.chunk.js.map",
     "index.html": "/caleidonote/index.html",
-    "precache-manifest.b086d8006ccbc58f9feadb638c05d918.js": "/caleidonote/precache-manifest.b086d8006ccbc58f9feadb638c05d918.js",
+    "precache-manifest.c2996a20f45157d174f54dcfa61c1f76.js": "/caleidonote/precache-manifest.c2996a20f45157d174f54dcfa61c1f76.js",
     "service-worker.js": "/caleidonote/service-worker.js",
-    "static/css/main.e5eb1134.chunk.css.map": "/caleidonote/static/css/main.e5eb1134.chunk.css.map",
-    "static/js/2.7298e16e.chunk.js.LICENSE.txt": "/caleidonote/static/js/2.7298e16e.chunk.js.LICENSE.txt"
+    "static/css/main.e45af3b6.chunk.css.map": "/caleidonote/static/css/main.e45af3b6.chunk.css.map",
+    "static/js/2.5f6e1952.chunk.js.LICENSE.txt": "/caleidonote/static/js/2.5f6e1952.chunk.js.LICENSE.txt"
   },
   "entrypoints": [
     "static/js/runtime-main.11e2310d.js",
-    "static/js/2.7298e16e.chunk.js",
-    "static/css/main.e5eb1134.chunk.css",
-    "static/js/main.e4493fbb.chunk.js"
+    "static/js/2.5f6e1952.chunk.js",
+    "static/css/main.e45af3b6.chunk.css",
+    "static/js/main.192c16a9.chunk.js"
   ]
 }
