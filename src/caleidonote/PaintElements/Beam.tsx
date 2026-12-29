@@ -1,121 +1,104 @@
-import Symbol, {BBox} from './Symbol'
+import Symbol from './Symbol'
 import Line from './Line'
 import Note, { stemWidth } from './Note'
 import NotePaintContext from './NotePaintContext';
-import * as Utils from './Utils'
 
+// In staff spaces
+const thickness = 0.5;
+export const beamDistance = 0.75;   // from one beam to the next one under it
+const shortestStem = 3.25;
+const maxRise = 1;                  // from the first to the last note
+const maxSlope = 0.2;
+
+// The stems go up if the note furthest from the middle line is below it
+function stemsGoUp(notes: Note[]): boolean
+{
+    const ys = notes.map(note => note.centerY);
+    return Math.max(...ys) > -Math.min(...ys);
+}
+
+// Beams follow the notes only a little, and not at all if a note in the middle comes closer than the ends
+function findSlope(notes: Note[], up: boolean, space: number): number
+{
+    const first = notes[0];
+    const last = notes[notes.length-1];
+    const closeness = (note: Note) => up ? -note.centerY : note.centerY;
+    const ends = Math.max(closeness(first), closeness(last));
+    const width = last.centerX - first.centerX;
+    if (width <= 0 || notes.slice(1, -1).some(note => closeness(note) >= ends))
+    {
+        return 0;
+    }
+    const limit = Math.min(maxRise * space, maxSlope * width);
+    const rise = (last.centerY - first.centerY)/2;
+    return Math.max(-limit, Math.min(limit, rise)) / width;
+}
 
 export class Beam extends Symbol
 {
     notes :Note[];
-    line: Line;
+    line: Line;         // relative to the centre
     barAbove: boolean;
 
     constructor( notes :Note[], context :NotePaintContext )
     {
         super(0, context);
+        const { space } = context;
         this.notes = notes;
-        this.line = Beam.findNotesLine(notes);
-        this.centerX = (this.line.x1 + this.line.x2)/2;
-        this.centerY = (this.line.y1 + this.line.y2)/2;
-        this.barAbove = false;
-        // convert to local coordinates
-        this.line.move( -this.centerX, -this.centerY );
-        this.bb = new BBox(this.line.x1, this.line.y1, this.line.x2-this.line.x1, this.line.y2-this.line.y2);
+        this.barAbove = stemsGoUp(notes);
+        const up = this.barAbove;
+        const slope = findSlope(notes, up, space);
 
+        const xs = notes.map(note => note.centerX + note.getstemX(up));
+        const x1 = xs[0];
+        const x2 = xs[xs.length-1];
 
-        if (notes.length > 0)
-        {
-            this.barAbove = (this.centerY > 0);
-            
-            var minH = context.space*1.5;
-            if (this.barAbove)
-            {
-                minH = -minH;
-            }
-            
-            var h = context.space * 4;
-            if (this.barAbove) h = -h;
-            
-            this.line.move(0,h);
-            
-            for (let j in notes)
-            {
-                let note = notes[j];
-                var y = this.getY(note.centerX + note.getstemX(this.barAbove));
-                var hForNote = y - note.centerY;
-                if ( (this.barAbove && hForNote > minH) || (!this.barAbove && hForNote < minH) )
-                {
-                    this.line.move(0,minH - hForNote);
-                }
-            }
-            
-            for (let j in notes)
-            {
-                let note = notes[j];
-                var _y = this.getY(note.centerX + note.getstemX(this.barAbove));
-                note.setstemH(_y - note.centerY);
-            }
-            // up to the outer side of the stems
-            let x1 = notes[0].centerX - stemWidth/2 * context.space;
-            let x2 = notes[notes.length-1].centerX + stemWidth/2 * context.space;
-            if (notes[0].stem)
-            {
-                x1+= notes[0].stem.x;
-            }
-            let s = notes[notes.length-1].stem;
-            if (s)
-            {
-                x2+= s.x;
-            }
+        // the third beam and the next ones need longer stems
+        const beams = Math.max(...notes.map(note => -note.power - 2));
+        const stem = (shortestStem + beamDistance * Math.max(0, beams - 2)) * space;
 
-            this.moveEnds(x1,x2);
-            
-            this.bb.extendToPoint( this.line.x1, this.line.y1 );
-            this.bb.extendToPoint( this.line.x2, this.line.y2 );
-        }
-    }
-    
-    private static findNotesLine = (notes: Note[]) =>
-    {
-        var halfNotes = Math.floor(notes.length / 2);
-    
-        var avgYLeft = Utils.average(0, halfNotes, function(i){ return notes[i].centerY; });
-        var avgYRight = Utils.average(halfNotes, notes.length, function(i){ return notes[i].centerY; });
-        var avgY = (avgYLeft + avgYRight)/2;
-        
-        //straighten it up a bit
-        avgYLeft += (avgY-avgYLeft)/2;
-        avgYRight += (avgY-avgYRight)/2;
-        
-        var avgXLeft = Utils.average(0, halfNotes, function(i){ return notes[i].centerX; });
-        var avgXRight = Utils.average(halfNotes, notes.length, function(i){ return notes[i].centerX; });
-        
-        return new Line(avgXLeft, avgYLeft, avgXRight, avgYRight);
+        // the height at x1 that leaves enough stem to every note, and reaches the middle line
+        const direction = up ? -1 : 1;
+        const furthest = (ys: number[]) => up ? Math.min(...ys) : Math.max(...ys);
+        const y1 = furthest([
+            ...notes.map((note, i) => note.centerY + direction * stem - slope * (xs[i] - x1)),
+            0,
+            -slope * (x2 - x1)
+        ]);
+
+        notes.forEach((note, i) => note.setstemH(y1 + slope * (xs[i] - x1) - note.centerY));
+
+        // up to the outer side of the stems
+        const half = stemWidth/2 * space;
+        this.line = new Line(x1 - half, y1 - slope * half, x2 + half, y1 + slope * (x2 + half - x1));
+        this.centerLine();
     }
 
-    getY = (x: number) :number =>
+    // From absolute coordinates to relative ones
+    protected centerLine = () =>
     {
-        return this.line.getY( x - this.centerX ) + this.centerY;  
-    };
-    
-    moveEnds = (x1 :number, x2 :number) :void =>
-    {
-        this.line.moveEnds( x1 - this.centerX, x2 - this.centerX );  
-    };
-    
+        const { x1, y1, x2, y2 } = this.line;
+        this.centerX = (x1 + x2)/2;
+        this.centerY = (y1 + y2)/2;
+        this.line.move(-this.centerX, -this.centerY);
+        this.bb.x = this.line.x1;
+        this.bb.w = x2 - x1;
+        this.bb.y = Math.min(this.line.y1, this.line.y2);
+        this.bb.h = Math.abs(y2 - y1);
+    }
+
     draw = (ctx: CanvasRenderingContext2D) =>
     {
+        const { x1, y1, x2, y2 } = this.line;
+        const half = thickness/2 * this.context.space;
         ctx.save();
-        var incl = (this.line.y2-this.line.y1)/(this.line.x2-this.line.x1);
-        
-        ctx.transform(1,incl, 0,1, this.centerX+this.line.x1,this.centerY+this.line.y1);
-        ctx.lineWidth = 4;
-        
+        ctx.translate(this.centerX, this.centerY);
         ctx.beginPath();
-        ctx.moveTo(0,0);
-        ctx.lineTo(this.line.x2-this.line.x1,0);
-        ctx.stroke();
+        ctx.moveTo(x1, y1 - half);
+        ctx.lineTo(x2, y2 - half);
+        ctx.lineTo(x2, y2 + half);
+        ctx.lineTo(x1, y1 + half);
+        ctx.fill();
         ctx.restore();
     };
 }

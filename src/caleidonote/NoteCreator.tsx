@@ -168,9 +168,9 @@ export class NoteCreator
         return new Tie(from, to, this.context);
     }
 
-    createNPlet = (notes: Note[])=>
+    createNPlet = (notes: Note[], bracket: boolean)=>
     {
-        return new NPlet(notes, this.context);
+        return new NPlet(notes, this.context, bracket);
     }
 
     *generateChord(note: number, alt=0, type= ChordType.maj)

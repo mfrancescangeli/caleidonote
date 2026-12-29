@@ -1,5 +1,6 @@
 import { Generator } from './Generator';
 import { NoteCreator } from './NoteCreator';
+import Beam from './PaintElements/Beam';
 import Note from './PaintElements/Note';
 import Symbol from './PaintElements/Symbol';
 import { generatePattern, Repetition } from './pattern/generatePattern';
@@ -161,7 +162,13 @@ export class PatternGenerator implements Generator
 
         // these depend on the stems, so they come after all the beams
         ties.forEach(([from, to]) => symbols.push(creator.createTie(from, to)));
-        Object.values(tuplets).forEach(notes => symbols.push(creator.createNPlet(notes)));
+        Object.values(tuplets).forEach(notes =>
+        {
+            // a beam over exactly these notes shows already which ones they are
+            const ownBeam = symbols.some(s => s instanceof Beam
+                && s.notes.length === notes.length && s.notes.every((note, i) => note === notes[i]));
+            symbols.push(creator.createNPlet(notes, !ownBeam));
+        });
 
         // the painter stops at the first symbol out of sight, so they must go from left to right
         const left = (s: Symbol) => s.centerX + s.bb.left();

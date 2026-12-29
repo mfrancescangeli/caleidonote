@@ -46,7 +46,8 @@ class Note extends Symbol
         if ( this.power < 0 )
         {
             const flag = flags[this.power];
-            const h = (stemLength + (flag ? flag.stem : 0)) * context.space;
+            // far from the staff, the stem still reaches the middle line
+            const h = Math.max((stemLength + (flag ? flag.stem : 0)) * context.space, Math.abs(this.centerY));
             this.setstemH( this.centerY > 0 ? -h : h );
         }
         else

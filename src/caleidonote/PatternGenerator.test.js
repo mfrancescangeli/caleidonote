@@ -143,3 +143,71 @@ it('draws sharps, flats and naturals closer to their own note than to the one be
         });
     });
 });
+
+describe('stems, beams, brackets and ties', () =>
+{
+    const symbolsOf = (text, type, amount = 30) => fetch(generator(text), amount).filter(s => s.constructor === type);
+    const stemEnd = note => note.centerY + note.stem.h;
+
+    it('stems of notes far from the staff reach the middle line', () =>
+    {
+        const [low, high, near] = symbolsOf("C,,4 c'' A", Note);
+        expect(stemEnd(low)).toBe(0);
+        expect(stemEnd(high)).toBe(0);
+        expect(near.stem.h).toBe(-35);
+    });
+
+    it('beams leave enough stem, reach the middle line and are never steep', () =>
+    {
+        ["C2c'", "c'2C", 'CDEF', 'cdef', "C,,D,,E,,", "c''d''", 'C/D/E/F/', 'CcCc', 'cCDc', "Cc'DE"].forEach(text =>
+        {
+            const beam = symbolsOf(text, Beam)[0];
+            const slope = (beam.line.y2 - beam.line.y1) / (beam.line.x2 - beam.line.x1);
+            expect(Math.abs(slope)).toBeLessThanOrEqual(0.2001);
+            beam.notes.forEach(note =>
+            {
+                expect(note.stem.h < 0).toBe(beam.barAbove);
+                expect(Math.abs(note.stem.h)).toBeGreaterThanOrEqual(32.49);
+                expect(stemEnd(note) * (beam.barAbove ? 1 : -1)).toBeLessThanOrEqual(0.01);
+            });
+        });
+    });
+
+    it('beams go where the note furthest from the middle line has room', () =>
+    {
+        expect(symbolsOf('CB', Beam)[0].barAbove).toBe(true);
+        expect(symbolsOf("Gc'", Beam)[0].barAbove).toBe(false);
+    });
+
+    it('beams are flat when a middle note comes closer than the ends', () =>
+    {
+        const { line } = symbolsOf('CGE', Beam)[0];
+        expect(line.y1).toBeCloseTo(line.y2);
+    });
+
+    it('tuplets have a bracket unless a beam joins just their notes', () =>
+    {
+        const bracket = text => symbolsOf(text, NPlet)[0].bracket;
+        expect(bracket('(3C2DE F')).toBe(false);
+        expect(bracket('(3C4DE')).toBe(true);
+        expect(bracket('(3C2D4E2')).toBe(true);
+        expect(bracket('(3C2DEF')).toBe(true);
+    });
+
+    it('brackets never slope against the notes', () =>
+    {
+        // the stems of G and A go up, the one of B down
+        const { line } = symbolsOf('(3G4AB', NPlet)[0];
+        expect(line.y1).toBeCloseTo(line.y2);
+    });
+
+    it('ties are on the side without stems', () =>
+    {
+        const above = text => symbolsOf(text, Tie)[0].above;
+        expect(above('C4-C')).toBe(false);
+        expect(above('c4-c')).toBe(true);
+        expect(above('C16-C')).toBe(false);
+        // here the first stem goes up, for its beam, and the second down
+        expect(above('CB- B4')).toBe(true);
+    });
+});
