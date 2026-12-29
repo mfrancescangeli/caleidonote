@@ -1,8 +1,8 @@
-// Clicks on time. Browsers only allow sound after a click or a key, so start() has to be called from one
 // The sound stopped for a while, for example: start again from the new time
 const farOff = 0.1;
 const correction = 0.05;
 
+// Clicks on time. Browsers only allow sound after a click or a key, so start() has to be called from one
 export class Metronome
 {
     private context: AudioContext | null = null;
@@ -35,7 +35,9 @@ export class Metronome
     click = (at: number, accent: boolean): void =>
     {
         const { context } = this;
-        if (!context || context.state !== 'running')
+        // at first it says that it is running, but its time does not move for up to half a second.
+        // A click given then would be late, so that beat is left out
+        if (!context || context.state !== 'running' || context.currentTime === 0)
         {
             return;
         }
