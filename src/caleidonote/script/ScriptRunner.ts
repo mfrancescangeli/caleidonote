@@ -1,6 +1,6 @@
 import { generatePattern, Repetition } from '../pattern/generatePattern';
-import { parseNote, parsePattern } from '../pattern/parsePattern';
-import { Meter, Pattern, Tuplet } from '../pattern/types';
+import { parseChordName, parseNote, parsePattern } from '../pattern/parsePattern';
+import { ChordItem, Meter, Pattern, Tuplet } from '../pattern/types';
 import { BarEvent, writeBar } from './writeBar';
 
 // line: in the script, if it is known
@@ -10,7 +10,7 @@ type Options = { [name: string]: unknown };
 type ItemEvent = { rest: boolean, ticks: number, tuplet: Tuplet | null, tied: boolean, note?: string };
 // What the worker sends: see public/scriptWorker.js
 export type ScriptItem = { line: number | null, options: Options } &
-    ({ kind: 'play', text: string } | { kind: 'bar', events: ItemEvent[], meter: Meter });
+    ({ kind: 'play', text: string } | { kind: 'bar', events: ItemEvent[], chords: { at: number, name: string }[], meter: Meter });
 type MusicMessage = { type: 'music', items: ScriptItem[], error?: ScriptError };
 
 // Enough to fill a wide screen when zoomed out
@@ -39,13 +39,14 @@ export function toRepetition(item: ScriptItem): Repetition
     const events = item.events.map((event): BarEvent => event.rest
         ? { rest: true, ticks: event.ticks, tuplet: null }
         : { rest: false, ticks: event.ticks, tuplet: event.tuplet, tied: event.tied, pitch: parseNote(event.note as string) });
-    const lick = writeBar(events, item.meter);
+    const chords = item.chords.map(({ at, name }) => ({ at, chord: parseChordName(name) as ChordItem }));
+    const lick = writeBar(events, item.meter, chords);
     // any note will do: only the settings matter
     const { groups, signature } = parse('C', item.options);
     return { ...generatePattern({ groups, signature, lick }).next().value, meter: item.meter };
 }
 
-const createDefaultWorker = () => new Worker(`${process.env.PUBLIC_URL}/scriptWorker.js?v=1`);
+const createDefaultWorker = () => new Worker(`${process.env.PUBLIC_URL}/scriptWorker.js?v=2`);
 
 // Runs a script in a worker, and keeps some music ready so that the score never has to wait
 export class ScriptRunner

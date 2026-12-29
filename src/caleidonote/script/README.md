@@ -18,6 +18,30 @@ Without `forever`, the whole script is repeated.
 | `walk(notes, furthest)` | notes for `bar` that move at most that many places in the list each time |
 | `random(from, to)`, `chance(p)`, `shuffle(list)`, `times(n, function)` | |
 | `set(options)` | options for everything after it |
+| `chords('Dm7 G7 Cmaj7', semitones)` | chords by name, one for each bar. `'Dm7 G7 \| Cmaj7'` puts two in the first bar. `semitones` moves them |
+| `chordsIn('F')` | the seven chords of a key, or of a minor one (`'Dm'`) |
+| `randomChord('maj7 m7 7')` | any root with one of these types |
+| `line(chords, options)` | a melody on chords, to use as the notes of `bar` |
+| `approach(note)` | a note a semitone below or above |
+
+## Melodies on chords
+
+    const solo = line(() => chords('Dm7 G7 Cmaj7 Cmaj7', random(-5, 6)));
+    forever(() => bar(fillBar({ 'x2x': 4, 'x4': 1 }), solo));
+
+Each bar takes the next chord of the line and writes its name. Notes on a beat, or held over one, are
+notes of the chord; the last one before each of them often leads into it, by a semitone or a step, and the
+others go there by the scale. The line knows the next chord, so it also leads into the next bar.
+
+`range` (`'B, b'`), `approach` (0.8: how often a note leads into the next chord note) and `chromatic` (0.5: how
+often by a semitone) are its options. To change key, move the chords and not the bar with `set`: the line
+would not know, and lead into the wrong note.
+
+The scale of a chord comes from its type (dorian for m7, mixolydian for 7...), except for `chordsIn`, where it
+is the one of the key. Everything has `name`, `notes` and `scale`, for doing it by hand; `bar` takes a `chord`
+option to write names.
+
+## Lists and options
 
 Lists can be a string with spaces. Options: `meter` (`'4/4'`), and `transpose`, `key`, `mode`, `move`
 and `signature`, which mean the same as in patterns.

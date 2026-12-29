@@ -1,4 +1,4 @@
-import { Meter, NoteItem, Pitch, PlayedItem, Tuplet } from '../pattern/types';
+import { ChordItem, Meter, NoteItem, Pitch, PlayedItem, Tuplet } from '../pattern/types';
 
 // Writes a rhythm the way it is easiest to read: every beat can be seen, notes are beamed by beat,
 // and the ones that go over a beat are split and tied.
@@ -10,6 +10,9 @@ const quarter = 16;
 type Event = { ticks: number, tuplet: Tuplet | null };
 // What happens in a bar, one thing after the other. ticks are the written ones, before the tuplet
 export type BarEvent = Event & ({ rest: true } | { rest: false, pitch: Pitch, tied: boolean });
+
+// A chord name, and where it goes
+export type BarChord = { at: number, chord: ChordItem };
 
 // How long each beat is. In 6/8 and the like a beat is three quavers, in 5/8 and 7/8 they are uneven
 export function beatsOf({ count, unit }: Meter): number[]
@@ -133,7 +136,8 @@ function join(events: BarEvent[]): BarEvent[]
     return joined;
 }
 
-export function writeBar(events: BarEvent[], meter: Meter): PlayedItem[]
+// chords: from left to right
+export function writeBar(events: BarEvent[], meter: Meter, chords: BarChord[] = []): PlayedItem[]
 {
     const items: PlayedItem[] = [];
     // where each beat starts, and the end of the bar
@@ -142,6 +146,14 @@ export function writeBar(events: BarEvent[], meter: Meter): PlayedItem[]
     const beatAt = (at: number) => starts.filter(start => start <= at + 0.001).length;
 
     let at = 0;
+    let chordsWritten = 0;
+    const writeChords = () =>
+    {
+        while (chordsWritten < chords.length && chords[chordsWritten].at <= at + 0.001)
+        {
+            items.push(chords[chordsWritten++].chord);
+        }
+    };
     let tupletStart = 0;
     let tuplet: Tuplet | null = null;
     const addNote = (pitch: Pitch, length: { denominator: number, dots: number }, tied: boolean, beam: number, inTuplet: Tuplet | null) =>
@@ -164,6 +176,7 @@ export function writeBar(events: BarEvent[], meter: Meter): PlayedItem[]
             {
                 throw new Error('A tuplet has a length that cannot be written as one note');
             }
+            writeChords();
             // all of its notes stay together
             addNote(event.pitch, length, event.tied, beatAt(tupletStart), tuplet);
             at += event.ticks * tupletRatio(tuplet.size);
@@ -171,10 +184,20 @@ export function writeBar(events: BarEvent[], meter: Meter): PlayedItem[]
         }
 
         at = Math.round(at);
-        const parts = split(at, event.ticks, event.rest, meter, starts);
+        // a chord needs something under it, so a note does not go over the place of the next one
+        const end = at + event.ticks;
+        const cuts = chords.map(chord => chord.at).filter(cut => cut > at && cut < end).concat(end);
+        const parts: number[] = [];
+        let from = at;
+        cuts.forEach(cut =>
+        {
+            parts.push(...split(from, cut - from, event.rest, meter, starts));
+            from = cut;
+        });
         parts.forEach((ticks, i) =>
         {
             const length = written(ticks) as { denominator: number, dots: number };
+            writeChords();
             if (event.rest)
             {
                 items.push({ kind: 'rest', ...length });

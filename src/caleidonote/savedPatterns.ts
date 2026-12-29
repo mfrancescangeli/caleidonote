@@ -59,6 +59,29 @@ export const scriptExamples: NamedPattern[] =
         ].join('\n')
     },
     {
+        name: 'ii-V-I lines in random keys',
+        kind: 'script',
+        text: [
+            "const rhythms = { 'x2x': 5, 'x4': 1, 'x2x1x': 1, '(3x2xx': 1, 'z2x': 1 };",
+            '// four bars, then again in another key',
+            "const solo = line(() => chords('Dm7 G7 Cmaj7 Cmaj7', random(-5, 6)));",
+            '',
+            'forever(() => bar(fillBar(rhythms), solo));',
+        ].join('\n')
+    },
+    {
+        name: 'Random chords',
+        kind: 'script',
+        text: [
+            "const rhythms = { 'x2x': 4, 'x4': 2, 'xx2x1': 1, 'x3x1': 1 };",
+            '// approach: how often the note before a chord note leads into it',
+            '// chromatic: how often it does so by a semitone',
+            "const solo = line(() => randomChord('maj7 m7 7'), { range: \"C a\", approach: 0.8, chromatic: 0.5 });",
+            '',
+            'forever(() => bar(fillBar(rhythms), solo));',
+        ].join('\n')
+    },
+    {
         name: 'My licks, in random keys',
         kind: 'script',
         text: [

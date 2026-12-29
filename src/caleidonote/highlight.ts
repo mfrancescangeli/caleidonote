@@ -46,7 +46,7 @@ export function highlightPattern(text: string): Token[]
 
 const keywords = 'const|let|var|function|return|if|else|for|while|do|of|in|new|break|continue|switch|case|default|true|false|null|undefined';
 // the ones in public/scriptWorker.js
-const functions = 'bar|play|fillBar|pick|walk|random|chance|shuffle|times|set|forever';
+const functions = 'bar|play|fillBar|pick|walk|random|chance|shuffle|times|set|forever|chords|chordsIn|randomChord|line|approach';
 const script = new RegExp([
     /(\/\/.*|\/\*[^]*?(?:\*\/|$))/.source,
     /('(?:\\.|[^'\\\n])*'?|"(?:\\.|[^"\\\n])*"?|`(?:\\[^]|[^`\\])*`?)/.source,

@@ -118,6 +118,27 @@ export const scriptCheatsheet: Section[] =
         ]
     },
     {
+        title: 'Melodies on chords',
+        entries: [
+            entry('code', ["const solo = line('Dm7 G7 Cmaj7');\nforever(() => bar(fillBar('x2x x4'), solo));"],
+                'a new chord for each bar. Chord notes on the beats, and the others lead into them'),
+            entry('code', ["line('Dm7 G7 | Cmaj7')"], 'two chords in the first bar'),
+            entry('code', ["line(() => chords('Dm7 G7 Cmaj7', random(-5, 6)))"], 'in a new key each time'),
+            entry('code', ["line(() => randomChord('maj7 m7 7'))"], 'any chord, of these types'),
+            entry('code', ["line(() => pick(chordsIn('F')))"], 'any of the seven chords of a key; also minor, like Dm'),
+            entry('code', ["line('Dm7', { range: 'C c\\'', approach: 1, chromatic: 0.5 })"],
+                'lowest and highest note, how often a note leads into the next chord note, and how often by a semitone'),
+        ]
+    },
+    {
+        title: 'Chords by hand',
+        entries: [
+            entry('code', ["bar('x4 x4 x4 x4', 'D F A c', { chord: 'Dm7' });"], 'writes the name; \'Dm7 G7\' share the bar'),
+            entry('code', ["chords('Dm7')[0].notes", "chords('Dm7')[0].scale"], 'the notes of a chord, and of its scale'),
+            entry('code', ["approach('E')"], 'a semitone below or above a note'),
+        ]
+    },
+    {
         title: 'Repeating',
         entries: [
             entry('code', ["times(2, () => bar('x4 x4 x4 x4'));"], 'twice'),

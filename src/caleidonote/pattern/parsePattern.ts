@@ -327,6 +327,12 @@ export function parseNote(text: string): Pitch
     return toPitch(m[1], m[2], m[3]);
 }
 
+// The name of a chord, like Dm7
+export function parseChordName(text: string): ChordItem | AutoChordItem
+{
+    return parseChord(text, 1);
+}
+
 // Reads the notes. It is fed one line at a time, since a lick can take several lines.
 class LickParser
 {
