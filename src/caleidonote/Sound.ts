@@ -82,8 +82,8 @@ export class Sound
     }
 
     // tone: semitones above middle C. at: as in click. A little like an electric piano: the note gets softer
-    // while it lasts, and what makes it bright goes away first
-    note = (at: number, seconds: number, tone: number): void =>
+    // while it lasts, and what makes it bright goes away first. The louder it is, the brighter: 1 is normal
+    note = (at: number, seconds: number, tone: number, loudness: number = 1, legato: boolean = false): void =>
     {
         const ready = this.ready();
         if (!ready)
@@ -92,15 +92,15 @@ export class Sound
         }
         const { context, output } = ready;
         const start = Math.max(context.currentTime, this.toSoundTime(at, context));
-        const end = start + Math.max(seconds - gap, seconds / 2);
-        const play = (type: OscillatorType, times: number, loudness: number, fade: number) =>
+        const end = start + (legato ? seconds : Math.max(seconds - gap, seconds / 2));
+        const play = (type: OscillatorType, times: number, level: number, fade: number) =>
         {
             const oscillator = context.createOscillator();
             const volume = context.createGain();
             oscillator.type = type;
             oscillator.frequency.value = middleC * Math.pow(2, tone / 12) * times;
             volume.gain.setValueAtTime(0, start);
-            volume.gain.linearRampToValueAtTime(loudness, start + attack);
+            volume.gain.linearRampToValueAtTime(level, start + attack);
             volume.gain.setTargetAtTime(0, start + attack, fade);
             volume.gain.setTargetAtTime(0, end, release);
             oscillator.connect(volume);
@@ -108,9 +108,9 @@ export class Sound
             oscillator.start(start);
             oscillator.stop(end + 6 * release);
         };
-        play('triangle', 1, 0.3, 1.5);
-        play('sine', 2, 0.08, 0.4);
-        play('sine', 4, 0.04, 0.12);
+        play('triangle', 1, 0.3 * loudness, 1.5);
+        play('sine', 2, 0.08 * loudness * loudness, 0.4);
+        play('sine', 4, 0.04 * loudness * loudness, 0.12);
     }
 
     // Also what was given ahead and has not started yet

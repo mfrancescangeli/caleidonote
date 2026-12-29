@@ -2,6 +2,7 @@ import PainterNote from './PainterNote';
 import PatternGenerator from './PatternGenerator';
 import Note from './PaintElements/Note';
 import Timeline from './Timeline';
+import { swings } from './jazz';
 import { parsePattern } from './pattern/parsePattern';
 import { repetitions } from './script/runForTests';
 
@@ -73,7 +74,7 @@ describe('the notes that are heard', () =>
     {
         const painter = new PainterNote(g);
         painter.positionAt(until);
-        return painter.notesBetween(-Infinity, until);
+        return painter.notesBetween(-Infinity, until, swings[0]);
     };
     const show = notes => notes.map(n => `${n.tone}@${+n.time.toFixed(2)}+${+n.duration.toFixed(2)}`).join(' ');
 
@@ -106,7 +107,7 @@ describe('the notes that are heard', () =>
     {
         const painter = new PainterNote(generator('CDEG'));
         painter.positionAt(6);
-        const times = (from, to) => painter.notesBetween(from, to).map(n => n.time);
+        const times = (from, to) => painter.notesBetween(from, to, swings[0]).map(n => n.time);
         expect(times(4, 4.5)).toEqual([4.25, 4.5]);
         expect(times(4.5, 5)).toEqual([4.75, 5]);
         expect(times(4.6, 5)).toEqual([4.75, 5]);

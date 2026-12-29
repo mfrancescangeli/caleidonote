@@ -5,11 +5,14 @@ import Queue from './Queue';
 import Generator from './Generator';
 import Fetcher from './Fetcher';
 import Timeline, { SoundingNote } from './Timeline';
+import { playJazz, Swing } from './jazz';
 
 // In crotchets. Notes can be tied without an end, but it is not worth looking further than this
 const longestNote = 32;
 // How long notes are kept after they start: if the music stops, the last ones can be asked for again
 const kept = 2;
+// The most that swing can move a note, and more
+const latest = 0.5;
 
 class PainterNote implements Painter
 {
@@ -95,7 +98,7 @@ class PainterNote implements Painter
     }
 
     // The beats needed can be further than what has been painted
-    private withBeats = (find: () => number | null) : number | null =>
+    private withBeats = <T extends {}>(find: () => T | null) : T | null =>
     {
         let found = find();
         while (found === null && this.fetchSymbol())
@@ -120,13 +123,18 @@ class PainterNote implements Painter
         return this.timeline.between(after, until);
     }
 
-    notesBetween = (after: number, until: number) =>
+    private beatAt = (time: number) =>
+    {
+        return this.withBeats(() => this.timeline.beatAt(time));
+    }
+
+    notesBetween = (after: number, until: number, swing: Swing) =>
     {
         while (this.notes.length > 0 && this.notes[0].time < after - kept)
         {
             this.notes.shift();
         }
-        const found = this.notes.filter(({ time }) => time > after && time <= until);
+        const found = this.notes.filter(({ time }) => time > after - latest && time <= until);
         found.forEach(note =>
         {
             while (note.open && note.duration < longestNote && this.fetchSymbol())
@@ -134,7 +142,10 @@ class PainterNote implements Painter
                 // the next note has made it longer, or will
             }
         });
-        return found;
+        // to know which notes are in the beats where they start and end
+        found.forEach(note => { this.beatAt(note.time); this.beatAt(note.time + note.duration); });
+        return found.map(note => playJazz(note, this.notes, swing, this.beatAt))
+            .filter(({ time }) => time > after && time <= until);
     }
 
     // apply new offset to the graphics stuff and return the new rightmost coordinate (in canvas X)

@@ -61,6 +61,7 @@ clicks and notes (`takeNotes`) to `Sound` a little ahead.
 | `Clef.tsx` | Treble clef and current key signature, fixed on top of the sliding canvas. Scroller tells it every frame which signature is passing |
 | `spacing.ts` | Length of a note, and room given to it |
 | `Timeline.ts` | From time to position in the score, beat by beat |
+| `jazz.ts` | Swing, accents and note lengths of a jazz player, applied to the notes just before they sound |
 | `Sound.ts` | The metronome and the notes, with Web Audio |
 | `Queue.tsx` | Fixed-size ring buffer; does not check for overflow |
 | `pattern/` | Text notation for patterns: parser and note generator, no drawing. See `pattern/README.md` |

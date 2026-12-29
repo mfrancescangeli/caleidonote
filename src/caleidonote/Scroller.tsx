@@ -2,6 +2,7 @@ import * as React from 'react';
 import './App.css'
 import Painter from './Painter'
 import Sound from './Sound'
+import { Swing } from './jazz'
 import { ink, paper } from './theme'
 import Clef, { signatureX, staffPosition } from './Clef'
 
@@ -12,6 +13,7 @@ type ScrollerProps =
     sound: Sound,
     metronome: boolean,
     playNotes: boolean,
+    swing: Swing,
     playing: boolean,
     painter: Painter
 }
@@ -154,7 +156,7 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
     // now, elapsed: in seconds
     private advance = (now: number, elapsed: number) : number =>
     {
-        const { painter, playing, bpm, sound, metronome, playNotes, zoom } = this.props;
+        const { painter, playing, bpm, sound, metronome, playNotes, swing, zoom } = this.props;
         const beatsPerSecond = bpm / 60;
         if (this.time === null)
         {
@@ -183,8 +185,8 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
             }
             if (playNotes)
             {
-                painter.notesBetween(this.lastSound, until)
-                    .forEach(note => sound.note(secondsAt(note.time), note.duration / beatsPerSecond, note.tone));
+                painter.notesBetween(this.lastSound, until, swing)
+                    .forEach(note => sound.note(secondsAt(note.time), note.duration / beatsPerSecond, note.tone, note.loudness, note.legato));
             }
             this.lastSound = Math.max(this.lastSound, until);
         }

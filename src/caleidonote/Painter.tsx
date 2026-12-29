@@ -1,4 +1,5 @@
-import { Beat, SoundingNote } from './Timeline'
+import { Beat } from './Timeline'
+import { PlayedNote, Swing } from './jazz'
 
 
 interface Painter {
@@ -23,8 +24,9 @@ interface Painter {
     // only the ones already known: at least up to the next beat after the last positionAt
     beatsBetween(after: number, until: number): Beat[];
 
-    // the notes that start in this time, with all of their length
-    notesBetween(after: number, until: number): SoundingNote[];
+    // the notes that are heard from this time, with all of their length. With swing they can be later than
+    // they are written, and are a little different every time
+    notesBetween(after: number, until: number, swing: Swing): PlayedNote[];
 
     // paint background
     paintBackground(context: CanvasRenderingContext2D): void;

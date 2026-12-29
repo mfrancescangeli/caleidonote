@@ -11,6 +11,7 @@ import Cheatsheet from './Cheatsheet';
 import CodeEditor from './CodeEditor';
 import ExercisePanel from './ExercisePanel';
 import Sound from './Sound';
+import { swings } from './jazz';
 import { Exercise, exerciseScript, readExercise, writeExercise } from './exercise';
 import { theme } from './theme';
 import { insertSnippet, Snippet } from './insertSnippet';
@@ -27,6 +28,7 @@ type AppState = {
     bpm: number,
     metronome: boolean,
     playNotes: boolean,
+    swing: number,      // which one of swings
     playing: boolean,
     patternText: string,
     patternError: ParseError | null,
@@ -55,6 +57,7 @@ class App extends React.Component<{},AppState>
             bpm: 50,
             metronome: false,
             playNotes: false,
+            swing: 0,
             playing: true,
             painter: null,
             showSyntax: false,
@@ -187,6 +190,10 @@ class App extends React.Component<{},AppState>
         this.setState({ playNotes: event.target.checked });
     };
 
+    private onSwingChange = (event:any, value:number) => {
+        this.setState({ swing: value });
+    };
+
     private onZoomChange = (event:any, value:number) => {
         this.setState({ zoom: value });
     };
@@ -282,10 +289,13 @@ class App extends React.Component<{},AppState>
                     />
                     <SimpleSlider name="Speed" min={20} max={240} step={1} value={this.state.bpm} shown={`${this.state.bpm} BPM`} onChange={this.onBpmChange}/>
                     <SimpleSlider name="Zoom" min={0.1} max={3} value={this.state.zoom} onChange={this.onZoomChange}/>
+                    {/* last, so that the others stay where they are */}
+                    {this.state.playNotes && <SimpleSlider name="Swing" min={0} max={swings.length - 1} step={1} value={this.state.swing}
+                        shown={swings[this.state.swing].name} onChange={this.onSwingChange}/>}
                 </div>
                 {/* below the sliders: its height follows the zoom, and would move them during a drag */}
                 {painter && <Scroller zoom={this.state.zoom} bpm={this.state.bpm} playing={this.state.playing} painter={painter}
-                    sound={this.sound} metronome={this.state.metronome} playNotes={this.state.playNotes}/>}
+                    sound={this.sound} metronome={this.state.metronome} playNotes={this.state.playNotes} swing={swings[this.state.swing]}/>}
                 <div className="editorBar">
                     {modeButton('Pattern', 'pattern', this.showPattern)}
                     {modeButton('Script', 'script', this.showScript)}
