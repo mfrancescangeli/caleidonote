@@ -17,6 +17,8 @@
     let inLoop = false;
     let items = [];
     let itemsInRun = 0;
+    // the last note, if it is tied to the next bar: { note, moved }
+    let openTie = null;
 
     // ---- Reading what the script gives
 
@@ -143,9 +145,9 @@
             {
                 fail('"' + all + '" is too short');
             }
-            if (letter === 'z' && (tuplet || tie))
+            if (letter === 'z' && tie)
             {
-                fail(tuplet ? 'Rests inside a tuplet are not supported yet' : 'A rest cannot have a tie');
+                fail('A rest cannot have a tie');
             }
             notes.push({ rest: letter === 'z', ticks: current, tuplet: tuplet && { id: tuplets.length, size: tuplet.size }, tied: !!tie });
             i += all.length;
@@ -169,9 +171,9 @@
         }
         if (tuplet)
         {
-            fail('The tuplet needs ' + tuplet.missing + ' more note(s)');
+            fail('The tuplet needs ' + tuplet.missing + ' more note(s) or rest(s)');
         }
-        if (notes.some((note, n) => note.tied && (n + 1 === notes.length || notes[n + 1].rest)))
+        if (notes.some((note, n) => note.tied && n + 1 < notes.length && notes[n + 1].rest))
         {
             fail('A tie must lead to a note');
         }
@@ -383,6 +385,14 @@
         return { first: toPitch(parseChord(m[1]).notes[0]), isMinor: m[2] !== '', scale: m[2] ? [0, 2, 3, 5, 7, 8, 10] : majorScale };
     }
 
+    // The first chord with only the notes that are also in the second, or as it is if there are none
+    function inCommon(chord, other)
+    {
+        const place = note => mod(toneOf(toPitch(note)), 12);
+        const notes = chord.notes.filter(note => other.notes.some(n => place(n) === place(note)));
+        return notes.length > 0 ? Object.assign({}, chord, { notes }) : chord;
+    }
+
     // ---- Melodies on chords
 
     // Notes on a beat, or held over one, belong to the chord. The last note before each of them can lead
@@ -479,8 +489,9 @@
             result.push(toNote(note.pitch));
         }
 
-        // onsets: { at, ticks } for each note. Gives the notes, and the chords to write
-        nextBar(onsets, meter)
+        // onsets: { at, ticks } for each note. tied: the last one is held over the next bar.
+        // Gives the notes, and the chords to write
+        nextBar(onsets, meter, tied)
         {
             const placed = placeChords(this.chordsOf(0), meter);
             const chordAt = at => placed.filter(p => p.at <= at).pop().chord;
@@ -500,13 +511,17 @@
             onsets.forEach((onset, i) =>
             {
                 const beat = starts.find(start => start > onset.at - 0.01 && start < onset.at + onset.ticks - 0.01);
-                if (beat === undefined)
+                const held = tied && i === onsets.length - 1;
+                if (beat === undefined && !held)
                 {
                     between.push(onset);
                     return;
                 }
                 const planned = i === 0 && onset.at === 0 ? this.target : null;
-                const target = planned || this.chooseTarget(chordAt(beat), between.length);
+                // a held note is already in the next chord, and also in this one if it is on a beat and they share any
+                const chord = !held ? chordAt(beat) : beat === undefined ? this.chordsOf(1)[0]
+                    : inCommon(chordAt(beat), this.chordsOf(1)[0]);
+                const target = planned || this.chooseTarget(chord, between.length);
                 lead(between, target);
                 this.add(target, result);
                 between = [];
@@ -536,18 +551,22 @@
 
     // ---- What the script can use
 
-    // When each note starts and how long it lasts, with the tied ones as one
-    function findOnsets(parts)
+    // When each note starts and how long it lasts, with the tied ones as one.
+    // held: the first one is still the last of the bar before, so it does not count
+    function findOnsets(parts, held)
     {
         const onsets = [];
         let at = 0;
-        let tied = false;
+        let tied = held;
         parts.forEach(part => part.notes.forEach(note =>
         {
             const ticks = note.tuplet ? note.ticks * tupletRatio(note.tuplet.size) : note.ticks;
             if (tied)
             {
-                onsets[onsets.length - 1].ticks += ticks;
+                if (onsets.length > 0)
+                {
+                    onsets[onsets.length - 1].ticks += ticks;
+                }
             }
             else if (!note.rest)
             {
@@ -558,6 +577,9 @@
         }));
         return onsets;
     }
+
+    // What changes the notes on their way to the page
+    const movedBy = ({ transpose, key, mode, move }) => JSON.stringify([transpose, key, mode, move]);
 
     function emit(item)
     {
@@ -626,14 +648,20 @@
             // a tuplet is only readable where a note as long as all of it could start
             const fits = ({ rhythm }, at) => at + rhythm.ticks <= total
                 && rhythm.tuplets.every(({ start, ticks }) => (at + start) % ticks === 0);
-            // where one can be and still get to the end
-            const good = Array(total + 1).fill(false);
-            good[total] = true;
+            const startsWithRest = ({ rhythm }) => rhythm.notes[0].rest;
+            const endsTied = ({ rhythm }) => rhythm.notes[rhythm.notes.length - 1].tied;
+            // where one can be and still get to the end; also if the one before is tied, since that leads to a note
+            const good = { free: Array(total + 1).fill(false), tied: Array(total + 1).fill(false) };
+            good.free[total] = good.tied[total] = true;
+            const goesOn = (choice, at, tied) => fits(choice, at) && !(tied && startsWithRest(choice))
+                && good[endsTied(choice) ? 'tied' : 'free'][at + choice.rhythm.ticks];
             for (let at = total - 1; at >= 0; --at)
             {
-                good[at] = choices.some(choice => fits(choice, at) && good[at + choice.rhythm.ticks]);
+                good.free[at] = choices.some(choice => goesOn(choice, at, false));
+                good.tied[at] = choices.some(choice => goesOn(choice, at, true));
             }
-            if (!good[0])
+            let tied = !!openTie && good.tied[0];
+            if (!good.free[0])
             {
                 throw new Error('These rhythms cannot fill a bar of ' + meter.count + '/' + meter.unit);
             }
@@ -641,18 +669,21 @@
             for (let at = 0; at < total;)
             {
                 const now = at;
-                const text = choose(choices.filter(choice => fits(choice, now) && good[now + choice.rhythm.ticks])
+                const wasTied = tied;
+                const text = choose(choices.filter(choice => goesOn(choice, now, wasTied))
                     .map(choice => [choice.text, choice.weight]));
                 result.push(text);
-                at += choices.find(choice => choice.text === text).rhythm.ticks;
+                const chosen = choices.find(choice => choice.text === text);
+                at += chosen.rhythm.ticks;
+                tied = endsTied(chosen);
             }
             return result;
         },
 
-        // One bar. notes: a list, repeated if it is short, a function that gives one note at a time, or a line
+        // One bar. Its last note can be tied to the next one, with the option tie or with x4-. notes: a list, repeated if it is short, a function that gives one note at a time, or a line
         bar: (rhythm, notes = 'B', options) =>
         {
-            const used = Object.assign({}, settings, readOptions(options, ['chord']));
+            const used = Object.assign({}, settings, readOptions(options, ['chord', 'tie']));
             const meter = parseMeter(used.meter);
             const parts = toList(rhythm, 'bar').map(parseRhythm);
             const length = parts.reduce((sum, part) => sum + part.ticks, 0);
@@ -664,10 +695,27 @@
                     + (used.meter !== settings.meter ? '. To change the meter for fillBar too, use set({ meter: \'' + used.meter + '\' }) before' : ''));
             }
 
+            const all = [].concat(...parts.map(part => part.notes));
+            const last = all[all.length - 1];
+            last.tied = last.tied || (!!used.tie && !last.rest);
+            if (all.some((note, n) => note.tied && n + 1 < all.length && all[n + 1].rest))
+            {
+                throw new Error('A tie must lead to a note, not to a rest');
+            }
+            const moved = movedBy(used);
+            if (openTie && all[0].rest)
+            {
+                throw new Error('The bar before ends with a tie, so this one cannot start with a rest');
+            }
+            if (openTie && openTie.moved !== moved)
+            {
+                throw new Error('The bar before ends with a tie, so this one needs the same transpose, key, mode and move');
+            }
+
             let placed = [];
             if (notes instanceof Line)
             {
-                const planned = notes.nextBar(findOnsets(parts), meter);
+                const planned = notes.nextBar(findOnsets(parts, !!openTie), meter, last.tied);
                 notes = planned.notes.length > 0 ? planned.notes : 'B';
                 placed = planned.chords;
             }
@@ -679,7 +727,7 @@
 
             const list = typeof notes === 'function' ? null : toList(notes, 'bar');
             let count = 0;
-            let tiedNote = null;
+            let tiedNote = openTie && openTie.note;
             const events = [];
             parts.forEach((part, p) => part.notes.forEach(({ rest, ticks, tuplet, tied }) =>
             {
@@ -696,6 +744,7 @@
                 }
                 events.push(event);
             }));
+            openTie = tiedNote && { note: tiedNote, moved };
             const chords = placed.map(({ at, chord }) => ({ at, name: chord.name }));
             emit({ kind: 'bar', events, chords, meter, options: used });
         },
@@ -764,6 +813,10 @@
         // A pattern, once
         play: (text, options) =>
         {
+            if (openTie)
+            {
+                throw new Error('The bar before ends with a tie, which must lead to another bar');
+            }
             if (typeof text !== 'string')
             {
                 throw new Error('play needs a pattern, like play(\'CDEG\')');
