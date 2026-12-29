@@ -5,13 +5,13 @@ export type PlayedNote = { time: number, duration: number, tone: number, loudnes
 
 // ratio: where the second note of a pair falls, 1/2 is straight and 2/3 is a triplet.
 // accents: how far loudness goes from the one of a plain note
-export type Swing = { name: string, ratio: number, accents: number };
+export type Swing = { name: string, about: string, ratio: number, accents: number };
 
 export const swings: Swing[] = [
-    { name: 'off', ratio: 1/2, accents: 0 },
-    { name: 'light', ratio: 0.56, accents: 0.7 },
-    { name: 'medium', ratio: 0.61, accents: 0.85 },
-    { name: 'hard', ratio: 2/3, accents: 1 }
+    { name: 'Off', about: 'exactly as written', ratio: 1/2, accents: 0 },
+    { name: 'Light', about: 'a little uneven, for fast tempos', ratio: 0.56, accents: 0.7 },
+    { name: 'Medium', about: 'relaxed, with more accents', ratio: 0.61, accents: 0.85 },
+    { name: 'Hard', about: 'long and short, like triplets', ratio: 2/3, accents: 1 }
 ];
 
 const tolerance = 1/64;
@@ -47,7 +47,7 @@ function pairsAt(time: number, beat: { start: number, length: number }, notes: S
 export type BeatAt = (time: number) => { start: number, length: number } | null;
 
 // isOff: it is the second one of a pair
-function swingTime(time: number, ratio: number, beatAt: BeatAt, notes: SoundingNote[]): { time: number, isOff: boolean }
+export function swingTime(time: number, ratio: number, beatAt: BeatAt, notes: SoundingNote[]): { time: number, isOff: boolean }
 {
     const beat = beatAt(time);
     const { start, pair } = beat ? pairsAt(time, beat, notes) : { start: 0, pair: 0 };

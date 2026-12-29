@@ -10,8 +10,10 @@ import PatternLibrary from './PatternLibrary';
 import Cheatsheet from './Cheatsheet';
 import CodeEditor from './CodeEditor';
 import ExercisePanel from './ExercisePanel';
-import Sound from './Sound';
+import Sound, { normalVolumes } from './Sound';
 import { swings } from './jazz';
+import { instruments, voices } from './voices';
+import OptionsPanel, { Options } from './OptionsPanel';
 import { Exercise, exerciseScript, readExercise, writeExercise } from './exercise';
 import { theme } from './theme';
 import { insertSnippet, Snippet } from './insertSnippet';
@@ -24,11 +26,12 @@ import { ParseError } from './pattern/types';
 type Mode = 'pattern' | 'script' | 'exercise';
 
 type AppState = {
-    zoom: number,
     bpm: number,
     metronome: boolean,
     playNotes: boolean,
-    swing: number,      // which one of swings
+    playChords: boolean,
+    showOptions: boolean,
+    options: Options,
     playing: boolean,
     patternText: string,
     patternError: ParseError | null,
@@ -53,11 +56,12 @@ class App extends React.Component<{},AppState>
         super(props);
         this.state = 
         {
-            zoom: 1,
             bpm: 50,
             metronome: false,
             playNotes: false,
-            swing: 0,
+            playChords: false,
+            showOptions: false,
+            options: { instrument: 0, voice: 0, swing: 0, backbeats: false, volumes: normalVolumes, zoom: 1 },
             playing: true,
             painter: null,
             showSyntax: false,
@@ -180,22 +184,22 @@ class App extends React.Component<{},AppState>
         this.setState({ bpm: Math.round(value) });
     };
 
-    private onMetronomeChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    // Browsers only allow sound after a click, and this is one
+    private onSoundChange = (change: Partial<Pick<AppState, 'metronome' | 'playNotes' | 'playChords'>>) => {
         this.sound.start();
-        this.setState({ metronome: event.target.checked });
+        this.setState(change as AppState);
     };
 
-    private onPlayNotesChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-        this.sound.start();
-        this.setState({ playNotes: event.target.checked });
+    private onToggleOptions = () => {
+        this.setState(({ showOptions }) => ({ showOptions: !showOptions }));
     };
 
-    private onSwingChange = (event:any, value:number) => {
-        this.setState({ swing: value });
-    };
-
-    private onZoomChange = (event:any, value:number) => {
-        this.setState({ zoom: value });
+    private onOptionsChange = (change: Partial<Options>) => {
+        if (change.volumes)
+        {
+            this.sound.setVolumes(change.volumes);
+        }
+        this.setState(({ options }) => ({ options: { ...options, ...change } }));
     };
 
     private setPattern = (text: string) => {
@@ -259,7 +263,8 @@ class App extends React.Component<{},AppState>
 
     render()
     {
-        const { patternText, patternError, painter, showSyntax, mode, scriptText, scriptError, exercise } = this.state;
+        const { patternText, patternError, painter, showSyntax, mode, scriptText, scriptError, exercise,
+            metronome, playNotes, playChords, showOptions, options } = this.state;
         const isScript = mode === 'script';
         const error = mode !== 'pattern'
             ? scriptError && (scriptError.line ? `Line ${scriptError.line}: ` : '') + scriptError.message
@@ -267,6 +272,12 @@ class App extends React.Component<{},AppState>
         const text = isScript ? scriptText : patternText;
         const modeButton = (name: string, itsMode: Mode, show: () => void) =>
             <Button variant={mode === itsMode ? "outlined" : "text"} aria-pressed={mode === itsMode} onClick={show}>{name}</Button>;
+        const soundSwitch = (name: string, isOn: boolean, change: (on: boolean) => Parameters<App['onSoundChange']>[0]) =>
+            <FormControlLabel
+                className="soundSwitch"
+                control={<Checkbox color="primary" checked={isOn} onChange={event => this.onSoundChange(change(event.target.checked))}/>}
+                label={name}
+            />;
         return (
             <MuiThemeProvider theme={theme}>
                 <PatternLibrary
@@ -277,25 +288,20 @@ class App extends React.Component<{},AppState>
                 />
                 <div className="controls">
                     <Button variant="contained" color="primary" onClick={this.onTogglePlay} aria-label={this.state.playing?"Pause":"Play"}>{this.state.playing?<FaPause/>:<FaPlay/>}</Button>
-                    <FormControlLabel
-                        className="soundOption"
-                        control={<Checkbox color="primary" checked={this.state.metronome} onChange={this.onMetronomeChange}/>}
-                        label="Metronome"
-                    />
-                    <FormControlLabel
-                        className="soundOption"
-                        control={<Checkbox color="primary" checked={this.state.playNotes} onChange={this.onPlayNotesChange}/>}
-                        label="Play notes"
-                    />
                     <SimpleSlider name="Speed" min={20} max={240} step={1} value={this.state.bpm} shown={`${this.state.bpm} BPM`} onChange={this.onBpmChange}/>
-                    <SimpleSlider name="Zoom" min={0.1} max={3} value={this.state.zoom} onChange={this.onZoomChange}/>
-                    {/* last, so that the others stay where they are */}
-                    {this.state.playNotes && <SimpleSlider name="Swing" min={0} max={swings.length - 1} step={1} value={this.state.swing}
-                        shown={swings[this.state.swing].name} onChange={this.onSwingChange}/>}
+                    {soundSwitch('Metronome', metronome, on => ({ metronome: on }))}
+                    {soundSwitch('Notes', playNotes, on => ({ playNotes: on }))}
+                    {soundSwitch('Chords', playChords, on => ({ playChords: on }))}
+                    <Button className="optionsButton" color="primary" onClick={this.onToggleOptions} aria-expanded={showOptions} aria-controls="options">
+                        Options {showOptions ? "\u25b4" : "\u25be"}
+                    </Button>
                 </div>
-                {/* below the sliders: its height follows the zoom, and would move them during a drag */}
-                {painter && <Scroller zoom={this.state.zoom} bpm={this.state.bpm} playing={this.state.playing} painter={painter}
-                    sound={this.sound} metronome={this.state.metronome} playNotes={this.state.playNotes} swing={swings[this.state.swing]}/>}
+                {showOptions && <OptionsPanel options={options} isOn={{ metronome, notes: playNotes, chords: playChords }} onChange={this.onOptionsChange}/>}
+                {/* below the options: its height follows the zoom, and would move them during a drag */}
+                {painter && <Scroller zoom={options.zoom} bpm={this.state.bpm} playing={this.state.playing} painter={painter}
+                    sound={this.sound} metronome={metronome} backbeats={options.backbeats}
+                    playNotes={playNotes} playChords={playChords} swing={swings[options.swing]}
+                    voice={voices[options.voice]} transpose={instruments[options.instrument].semitones}/>}
                 <div className="editorBar">
                     {modeButton('Pattern', 'pattern', this.showPattern)}
                     {modeButton('Script', 'script', this.showScript)}

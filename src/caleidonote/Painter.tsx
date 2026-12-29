@@ -1,5 +1,6 @@
 import { Beat } from './Timeline'
 import { PlayedNote, Swing } from './jazz'
+import { PlayedChord } from './voicing'
 
 
 interface Painter {
@@ -27,6 +28,10 @@ interface Painter {
     // the notes that are heard from this time, with all of their length. With swing they can be later than
     // they are written, and are a little different every time
     notesBetween(after: number, until: number, swing: Swing): PlayedNote[];
+
+    // the same for chords. They last until the next one, and are played again in every bar
+    // semitones: moves them, but keeps them low
+    chordsBetween(after: number, until: number, swing: Swing, semitones?: number): PlayedChord[];
 
     // paint background
     paintBackground(context: CanvasRenderingContext2D): void;

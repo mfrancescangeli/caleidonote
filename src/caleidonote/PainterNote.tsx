@@ -5,7 +5,8 @@ import Queue from './Queue';
 import Generator from './Generator';
 import Fetcher from './Fetcher';
 import Timeline, { SoundingNote } from './Timeline';
-import { playJazz, Swing } from './jazz';
+import { playJazz, Swing, swingTime } from './jazz';
+import { PlayedChord, SoundingChord, voicing } from './voicing';
 
 // In crotchets. Notes can be tied without an end, but it is not worth looking further than this
 const longestNote = 32;
@@ -13,6 +14,8 @@ const longestNote = 32;
 const kept = 2;
 // The most that swing can move a note, and more
 const latest = 0.5;
+const longestChord = 8;
+const tolerance = 0.001;
 
 class PainterNote implements Painter
 {
@@ -29,6 +32,7 @@ class PainterNote implements Painter
     fetcher = new Fetcher();
     private timeline = new Timeline();
     private notes: SoundingNote[] = [];
+    private chords: SoundingChord[] = [];
 
     constructor(generator: Generator)
     {
@@ -148,6 +152,43 @@ class PainterNote implements Painter
             .filter(({ time }) => time > after && time <= until);
     }
 
+    chordsBetween = (after: number, until: number, swing: Swing, semitones: number = 0): PlayedChord[] =>
+    {
+        const from = after - latest;
+        // the last one of them can still be heard
+        while (this.chords.length > 1 && this.chords[1].time <= from)
+        {
+            this.chords.shift();
+        }
+        // to know when they end
+        this.beatAt(until + longestChord);
+        if (this.chords.length === 0)
+        {
+            return [];
+        }
+        const first = this.chords[0].time;
+        const starts = this.chords.map(({ time }) => time)
+            .concat(this.timeline.between(from, until + longestChord).filter(beat => beat.accent && beat.time > first).map(({ time }) => time))
+            .sort((a, b) => a - b)
+            // if two are at the same time, the second name is the one that counts
+            .filter((time, i, all) => i === 0 || time > all[i - 1] + tolerance);
+        const swung = (time: number) => swingTime(time, swing.ratio, this.beatAt, this.notes).time;
+        return starts
+            .map((start, i) =>
+            {
+                const chord = this.chords.filter(({ time }) => time < start + tolerance).pop() as SoundingChord;
+                const end = Math.min(start + longestChord, i + 1 < starts.length ? starts[i + 1] : Infinity);
+                return { start, end, chord };
+            })
+            .filter(({ start }) => start > from && start <= until)
+            .map(({ start, end, chord }) =>
+            {
+                const time = swung(start);
+                return { time, duration: swung(end) - time, tones: voicing({ ...chord, root: chord.root + semitones }) };
+            })
+            .filter(({ time }) => time > after && time <= until);
+    }
+
     // apply new offset to the graphics stuff and return the new rightmost coordinate (in canvas X)
     applyOffset = (offset: number, context: CanvasRenderingContext2D) : number =>
     {
@@ -180,6 +221,7 @@ class PainterNote implements Painter
         let symbol = this.fetcher.fetchSymbol();
         this.timeline.add(this.fetcher.takeBeats());
         this.notes.push(...this.fetcher.takeNotes());
+        this.chords.push(...this.fetcher.takeChords());
         if (symbol)
         {
             this.elementList.pushBack(symbol);

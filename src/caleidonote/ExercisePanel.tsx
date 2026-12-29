@@ -9,7 +9,7 @@ type Props = { exercise: Exercise, error: string | null, onChange: (exercise: Ex
 const ExercisePanel: React.FunctionComponent<Props> = ({ exercise, error, onChange }) =>
 {
     const slider = (setting: Level | 'beats', name: string, min: number, max: number, about: string) =>
-        <div key={setting} className="exerciseLevel">
+        <div key={setting} className="panelRow">
             <SimpleSlider
                 name={name}
                 min={min}
@@ -29,7 +29,7 @@ const ExercisePanel: React.FunctionComponent<Props> = ({ exercise, error, onChan
         </div>;
 
     return (
-        <section className="exercise" aria-label="Exercise">
+        <section className="panel" aria-label="Exercise">
             {(Object.keys(levels) as Level[]).map(level =>
                 slider(level, levels[level].name, 1, maxLevel, levels[level].about[exercise[level] - 1]))}
             {slider('beats', 'Beats', minBeats, maxBeats, 'crotchets in a bar')}

@@ -114,6 +114,34 @@ describe('the notes that are heard', () =>
     });
 });
 
+describe('2 and 4', () =>
+{
+    const backbeats = (g, until) =>
+    {
+        const painter = new PainterNote(g);
+        painter.beatAt(until);
+        return painter.beatsBetween(-Infinity, until - 0.01).filter(b => b.backbeat).map(b => b.time);
+    };
+
+    it('are counted from the bar line, or from the beginning without any', () =>
+    {
+        expect(backbeats(generator('C4 D4 E4 F4 |'), 8)).toEqual([1, 3, 5, 7]);
+        expect(backbeats(generator('CDEG'), 6)).toEqual([1, 3, 5]);
+    });
+
+    it('are all but the first beat in bars of three', () =>
+    {
+        expect(backbeats(generator('C4 D4 E4 |'), 6)).toEqual([1, 2, 4, 5]);
+        expect(backbeats(scriptGenerator("set({ meter: '3/4' }); bar('x4 x4 x4', 'C D E'); bar('x12', 'C'); bar('x12', 'C')"), 6))
+            .toEqual([1, 2, 4, 5]);
+    });
+
+    it('are the second beat in 6/8', () =>
+    {
+        expect(backbeats(scriptGenerator("set({ meter: '6/8' }); bar('x12', 'C'); bar('x12', 'C'); bar('x12', 'C')"), 6)).toEqual([1.5, 4.5]);
+    });
+});
+
 describe('the position', () =>
 {
     const beats = [0, 100, 180, 400, 450, 500].map((x, time) => ({ time, x: x + 300, accent: false }));

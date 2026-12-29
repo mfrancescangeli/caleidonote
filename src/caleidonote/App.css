@@ -80,10 +80,42 @@
     }
 }
 
-.controls .soundOption
+.controls .slider
+{
+    flex: 1 1 200px;
+}
+.controls .soundSwitch
 {
     margin-left: 0;
     margin-right: 8px;
+}
+.controls .optionsButton
+{
+    margin-left: auto;
+}
+@media (max-width: 600px)
+{
+    .controls .slider
+    {
+        padding-left: 14px;
+    }
+    .controls .slider > span
+    {
+        width: auto;
+    }
+    .controls .soundSwitch
+    {
+        margin-right: 2px;
+    }
+    .controls .optionsButton
+    {
+        min-width: 0;
+        padding: 6px 2px;
+    }
+    .controls .soundSwitch > span:first-child
+    {
+        padding: 6px 4px;
+    }
 }
 
 .parentDiv
@@ -211,58 +243,139 @@
     color: var(--wrong);
 }
 
-.exercise
+.panel
 {
     padding: 8px 18px 12px;
     background-color: var(--panel);
     border: 1px solid var(--line);
     border-radius: 6px;
 }
-.exerciseLevel
+.panelRow
 {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
 }
-.exerciseLevel .slider
+.panelRow .slider
 {
     flex: 0 1 380px;
     max-width: none;
     padding-left: 0;
     margin-right: 16px;
 }
-.exerciseLevel .slider > span
+.panelRow .slider > span
 {
     width: 56px;
 }
-.exerciseLevel > span
+.panelRow > span
 {
     flex: 1 1 260px;
 }
-.exerciseLevel b
+.panelRow b
 {
     display: inline-block;
     min-width: 1.2em;
     color: var(--accent);
 }
-.exercise p
+.panel p
 {
     margin: 4px 0 0;
     color: var(--quiet);
     font-size: 14px;
 }
-.exercise p.wrong
+.panel p.wrong
 {
     color: var(--wrong);
 }
+/* two columns, if there is room */
+.options
+{
+    display: flex;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+.options > div
+{
+    flex: 1 1 280px;
+    min-width: 0;
+}
+.options > div:first-child
+{
+    flex: 2 1 540px;
+    margin-right: 24px;
+}
+.options h4
+{
+    margin: 8px 0 0;
+    color: var(--quiet);
+    font-size: 14px;
+    font-weight: 600;
+}
+.options .slider
+{
+    max-width: none;
+    padding-left: 0;
+}
+.options .slider > span, .choice > span
+{
+    flex: none;
+    width: 84px;
+    margin-right: 12px;
+}
+.options .slider > output
+{
+    width: 44px;
+}
+.choice
+{
+    flex: 0 0 auto;
+    max-width: 100%;
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    margin-right: 16px;
+    color: var(--quiet);
+}
+.choice button
+{
+    min-width: 0;
+    padding-left: 10px;
+    padding-right: 10px;
+    margin-right: 4px;
+}
+.panelRow > .about
+{
+    flex: 1 1 160px;
+    color: var(--quiet);
+    font-size: 14px;
+}
+
 @media (max-width: 600px)
 {
-    .exerciseLevel .slider
+    .panelRow .slider
     {
         flex-basis: 100%;
         margin-right: 0;
     }
-    .exerciseLevel > span
+    .options > div:first-child
+    {
+        margin-right: 0;
+    }
+    .choice
+    {
+        margin-right: 0;
+    }
+    .options .slider > span, .choice > span
+    {
+        margin-right: 4px;
+    }
+    .choice button
+    {
+        padding-left: 7px;
+        padding-right: 7px;
+        margin-right: 0;
+    }
+    .panelRow > span, .panelRow > .about
     {
         flex-basis: 100%;
         margin-bottom: 8px;

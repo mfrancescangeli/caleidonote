@@ -2,8 +2,8 @@
 
 A React/TypeScript canvas app that shows an endless, right-to-left scrolling score. A small lick
 is repeated over and over, transposed to different keys, for practice. The lick and how it moves are
-typed as text; see `pattern/README.md` for the notation. It can also play the notes, and a
-metronome.
+typed as text; see `pattern/README.md` for the notation. It can also play the notes, the
+chords and a metronome.
 
 ## Running
 
@@ -36,7 +36,7 @@ fetches one more Symbol. Generators are lazy `function*`s, so infinite loops are
 Time is in crotchets. PatternGenerator also gives the x of each beat (`takeBeats`), and `Timeline` turns the
 time into a position: every beat gets to the play mark exactly on time, and the speed changes smoothly in between,
 since notes are not spaced in proportion to their length. Scroller moves the time on by the BPM, and gives the
-clicks and notes (`takeNotes`) to `Sound` a little ahead.
+clicks, notes (`takeNotes`) and chords (`takeChords`) to `Sound` a little ahead.
 
 ## Files
 
@@ -62,6 +62,9 @@ clicks and notes (`takeNotes`) to `Sound` a little ahead.
 | `spacing.ts` | Length of a note, and room given to it |
 | `Timeline.ts` | From time to position in the score, beat by beat |
 | `jazz.ts` | Swing, accents and note lengths of a jazz player, applied to the notes just before they sound |
+| `voices.ts` | The sounds to choose from, and the transposing instruments: the score is written for them, only the sound moves |
+| `voicing.ts` | The notes played for a chord name |
+| `OptionsPanel.tsx` | Options that are set once in a while. What is used while playing goes in the bar in `App.tsx` instead |
 | `Sound.ts` | The metronome and the notes, with Web Audio |
 | `Queue.tsx` | Fixed-size ring buffer; does not check for overflow |
 | `pattern/` | Text notation for patterns: parser and note generator, no drawing. See `pattern/README.md` |

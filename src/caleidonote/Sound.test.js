@@ -1,4 +1,5 @@
 import Sound from './Sound';
+import { voices } from './voices';
 
 // A sound card whose time is set by the test
 let sound;
@@ -15,6 +16,14 @@ class FakeContext
         this.gains = [];
     }
     resume() {}
+    createBiquadFilter()
+    {
+        return { frequency: {}, connect: () => {} };
+    }
+    createWaveShaper()
+    {
+        return { connect: () => {} };
+    }
     createOscillator()
     {
         const oscillator = {
@@ -100,11 +109,49 @@ it('stops everything, and can go on afterwards', () =>
 {
     sound.currentTime = 1;
     player.note(10.1, 4, 0);
-    const [output] = sound.gains;
+    const output = sound.gains.find(node => node.gain.value === 1);
     player.stop();
     expect(output.gain.setTargetAtTime).toHaveBeenCalledWith(0, 1, expect.any(Number));
     player.stop();
     player.click(10.2, false);
     const last = sound.gains[sound.gains.length - 1];
     expect(last.to).not.toBe(output);
+});
+
+it('changes one volume at a time, also of what is already sounding', () =>
+{
+    sound.currentTime = 1;
+    player.click(10.1, false);
+    player.note(10.1, 4, 0);
+    const [clicks, notes] = sound.gains.filter(node => node.gain.value === 1);
+    player.setVolumes({ metronome: 70, notes: 35, chords: 0 });
+    expect(notes.gain.setTargetAtTime).toHaveBeenLastCalledWith(0.25, 1, expect.any(Number));
+    expect(clicks.gain.setTargetAtTime).toHaveBeenLastCalledWith(1, 1, expect.any(Number));
+    // the volume is kept for what starts later
+    player.note(10.2, 1, 0, 1, false, 'chords');
+    expect(sound.gains.some(node => node.gain.value === 0)).toBe(true);
+});
+
+it('can stop the notes and go on with the chords', () =>
+{
+    sound.currentTime = 1;
+    player.note(10.1, 4, 0);
+    player.note(10.1, 4, 0, 1, false, 'chords');
+    const [notes, chords] = sound.gains.filter(node => node.gain.value === 1);
+    player.stop(['notes']);
+    expect(notes.gain.setTargetAtTime).toHaveBeenCalledTimes(1);
+    expect(chords.gain.setTargetAtTime).not.toHaveBeenCalled();
+});
+
+it('plays every voice at the right pitch', () =>
+{
+    sound.currentTime = 1;
+    voices.forEach(voice =>
+    {
+        sound.oscillators = [];
+        player.note(10.1, 1, 9, 1, false, 'notes', voice);
+        expect(sound.oscillators.length).toBe(voice.waves.length);
+        sound.oscillators.forEach((o, i) => expect(o.frequency.value / voice.waves[i].times).toBeCloseTo(440, 0));
+        expect(voice.waves.some(wave => wave.times === 1)).toBe(true);
+    });
 });

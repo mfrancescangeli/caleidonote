@@ -1,5 +1,6 @@
-// A beat of the music. time: in crotchets from the beginning. x: where it is written, in score units
-export type Beat = { time: number, x: number, accent: boolean };
+// A beat of the music. time: in crotchets from the beginning. x: where it is written, in score units.
+// accent: the first one of a bar. backbeat: 2 and 4, or the like in other bars
+export type Beat = { time: number, x: number, accent: boolean, backbeat?: boolean };
 
 // A note as it is heard: tied notes are only one. time and duration: in crotchets. tone: semitones above middle C.
 // open: it is tied to a note that is not laid out yet, so it can become longer

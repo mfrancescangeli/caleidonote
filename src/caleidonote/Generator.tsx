@@ -1,5 +1,6 @@
 import Symbol from "./PaintElements/Symbol"
 import { Beat, SoundingNote } from "./Timeline"
+import { SoundingChord } from "./voicing"
 
 export interface Generator
 {
@@ -9,6 +10,7 @@ export interface Generator
     takeBeats:()=>Beat[];
     // the same for the notes to be heard. An open one is changed later, when the next one is laid out
     takeNotes:()=>SoundingNote[];
+    takeChords:()=>SoundingChord[];
     getBackgroundSymbols:()=>Symbol[];
     applyOffset:(offset: number)=>void;
 }

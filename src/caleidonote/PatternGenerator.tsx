@@ -13,6 +13,7 @@ import { Meter, NoteItem, Pattern, RestItem, Tuplet } from './pattern/types';
 import { beatsOf } from './script/writeBar';
 import { duration, noteSpacing } from './spacing';
 import { Beat, SoundingNote } from './Timeline';
+import { SoundingChord } from './voicing';
 
 // leaves some time before the first note gets to where it is played
 const startX = 260;
@@ -58,8 +59,10 @@ export class PatternGenerator implements Generator
     private time = 0;
     private nextBeat = 0;
     private atBarStart = false;
+    private beatInBar = 0;
     private beats: Beat[] = [];
     private notes: SoundingNote[] = [];
+    private chords: SoundingChord[] = [];
     private lastNote: SoundingNote | null = null;
 
     constructor(music: Pattern | Source, random?: Random)
@@ -113,6 +116,13 @@ export class PatternGenerator implements Generator
         return notes;
     }
 
+    takeChords = (): SoundingChord[] =>
+    {
+        const { chords } = this;
+        this.chords = [];
+        return chords;
+    }
+
     private addSoundingNote = (item: NoteItem, time: number): void =>
     {
         const length = duration(item.denominator, item.dots, item.tuplet);
@@ -133,11 +143,11 @@ export class PatternGenerator implements Generator
     private addBeats = (onsets: { time: number, x: number }[], barTimes: number[], meter?: Meter): void =>
     {
         const end = onsets[onsets.length - 1].time;
-        const add = (time: number, accent: boolean) =>
+        const add = (time: number, accent: boolean, backbeat: boolean) =>
         {
             const next = Math.max(1, onsets.findIndex(onset => onset.time > time + tolerance));
             const [from, to] = [onsets[next - 1], onsets[next]];
-            this.beats.push({ time, x: from.x + (to.x - from.x) * (time - from.time) / (to.time - from.time), accent });
+            this.beats.push({ time, x: from.x + (to.x - from.x) * (time - from.time) / (to.time - from.time), accent, backbeat });
         };
 
         let start = this.time;
@@ -146,13 +156,17 @@ export class PatternGenerator implements Generator
             if (until > start + tolerance)
             {
                 const lengths = meter ? beatsOf(meter).map(ticks => ticks / ticksPerCrotchet) : [];
+                // 0 if it is not known. In odd bars, all of the beats but the first one are like 2 and 4
+                const count = lengths.length || (this.atBarStart && i < barTimes.length ? Math.round(until - start) : 0);
                 if (this.atBarStart)
                 {
                     this.nextBeat = start;
+                    this.beatInBar = 0;
                 }
                 for (let n = 0; this.nextBeat < until - tolerance; ++n)
                 {
-                    add(this.nextBeat, this.atBarStart && n === 0);
+                    add(this.nextBeat, this.atBarStart && n === 0, count % 2 === 1 ? this.beatInBar > 0 : this.beatInBar % 2 === 1);
+                    ++this.beatInBar;
                     this.nextBeat += lengths[n] || 1;
                 }
                 this.atBarStart = false;
@@ -285,6 +299,7 @@ export class PatternGenerator implements Generator
                 this.nextChordX = chord.centerX + Math.max(minChordDistance, chord.bb.w + chordGap);
                 symbols.push(chord);
                 chords.push(chord);
+                this.chords.push({ time, root: toTone(item), type: item.type });
                 return;
             }
 
