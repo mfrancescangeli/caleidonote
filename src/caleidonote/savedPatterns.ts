@@ -1,4 +1,5 @@
-export type NamedPattern = { name: string, text: string };
+// kind: left out for a pattern
+export type NamedPattern = { name: string, text: string, kind?: 'script' };
 
 const storageKey = 'caleidonote.patterns';
 
@@ -28,6 +29,53 @@ export const examples: NamedPattern[] =
             '"Dm7" D2F Ac BA G^F |',
             '"G7" G2B df _a4 g |',
             '"Cmaj7" e2d cB c8 ||',
+        ].join('\n')
+    },
+];
+
+export const scriptExamples: NamedPattern[] =
+[
+    {
+        name: 'Random rhythms on one note',
+        kind: 'script',
+        text: [
+            '// each rhythm is one beat: x is a note, z a rest,',
+            '// and the numbers are lengths in semiquavers',
+            "const rhythms = ['x4', 'x2x', 'x2x1x', 'xxx2', 'xx2x1', 'x3x1', 'z2x', 'xxxx'];",
+            '',
+            'bar(fillBar(rhythms));',
+        ].join('\n')
+    },
+    {
+        name: 'Syncopated lines',
+        kind: 'script',
+        text: [
+            '// how often each rhythm comes up. x3 and x6 go across the beats',
+            "const rhythms = { 'x4': 2, 'x2': 3, 'x3': 3, 'x6': 1, 'x1x': 2, 'z2': 1, '(3x2xx': 1 };",
+            '// goes up and down this list, at most 2 places at a time',
+            "const melody = walk('C D E F G A B c d e f g', 2);",
+            '',
+            'forever(() => bar(fillBar(rhythms), melody));',
+        ].join('\n')
+    },
+    {
+        name: 'My licks, in random keys',
+        kind: 'script',
+        text: [
+            "const licks = ['\"C\" CDEG c4 |', '\"C\" c2BG E4 |', '\"C\" (3C2EG c4 |'];",
+            '',
+            'play(pick(licks), { transpose: random(-5, 6) });',
+        ].join('\n')
+    },
+    {
+        name: 'Changing meters',
+        kind: 'script',
+        text: [
+            "set({ meter: pick('4/4 3/4 6/8 7/8') });",
+            "const notes = walk('G A B c d e f g');",
+            '',
+            '// two bars in each meter',
+            "times(2, () => bar(fillBar({ 'x2': 4, 'x4': 2, 'x1x': 2, 'x6': 1 }), notes));",
         ].join('\n')
     },
 ];

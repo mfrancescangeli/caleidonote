@@ -27,11 +27,15 @@ class PainterNote implements Painter
 
     //paint new elements and return how far the score is complete (in canvas X). That is where the
     //last element starts, not where it ends: a beam ends further than the notes still to come
-    paint = (context: CanvasRenderingContext2D) : number =>
+    paint = (context: CanvasRenderingContext2D) : number | null =>
     {
         if ( this.lastElementDrawn === this.elementList.end) 
         {
             this.fetchSymbol();
+            if ( this.lastElementDrawn === this.elementList.end )
+            {
+                return null;
+            }
         }
         this.elementList.forRange(this.lastElementDrawn, this.elementList.end, (s: Symbol)=>
         {   

@@ -1,6 +1,6 @@
 import { chordTypes, fifths, majorScale, modes } from './music';
 import { closest, closestChord, didYouMean } from './suggest';
-import { AutoChordItem, BarStyle, ChordItem, Key, LickItem, Mode, NoteItem, Order, ParseResult, Setting, Tuplet } from './types';
+import { AutoChordItem, BarStyle, ChordItem, Key, LickItem, Mode, NoteItem, Order, ParseResult, Pitch, Setting, Tuplet } from './types';
 
 const maxValues = 200;
 const letters = 'CDEFGAB';
@@ -307,6 +307,26 @@ function parseChord(text: string, column: number): ChordItem | AutoChordItem
     return { kind: 'chord', degree: letters.indexOf(m[1]), alt: parseAlt(m[2]), type: chordTypes[m[3]] };
 }
 
+function toPitch(alt: string | undefined, letter: string, octave: string): Pitch
+{
+    const upper = letter.toUpperCase();
+    return {
+        degree: letters.indexOf(upper) + 7 * (parseOctave(octave) + (letter === upper ? 0 : 1)),
+        alt: parseAlt(alt || '')
+    };
+}
+
+// A single note without its length, like ^F or b'
+export function parseNote(text: string): Pitch
+{
+    const m = /^(\^{1,2}|_{1,2})?([A-Ga-g])([,']*)$/.exec(text);
+    if (!m)
+    {
+        throw new Error(`"${text}" is not a note`);
+    }
+    return toPitch(m[1], m[2], m[3]);
+}
+
 // Reads the notes. It is fed one line at a time, since a lick can take several lines.
 class LickParser
 {
@@ -365,12 +385,9 @@ class LickParser
             }
             else if ((m = match(/^(\^{1,2}|_{1,2})?([A-Ga-g])([,']*)(\d*)(\/*)(\d*)(-?)/)))
             {
-                const upper = m[2].toUpperCase();
-                const octave = parseOctave(m[3]) + (m[2] === upper ? 0 : 1);
                 this.addNote({
                     kind: 'note',
-                    degree: letters.indexOf(upper) + 7 * octave,
-                    alt: parseAlt(m[1] || ''),
+                    ...toPitch(m[1], m[2], m[3]),
                     ...this.length(m[4], m[5], m[6], column),
                     beam: this.beam,
                     tuplet: this.tuplet,

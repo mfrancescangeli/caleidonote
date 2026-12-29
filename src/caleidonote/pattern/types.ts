@@ -17,6 +17,9 @@ export type Setting =
     | { name: 'move', values: number[], order: Order }
     | { name: 'transpose', values: number[], order: Order };
 
+// 6/8 is { count: 6, unit: 8 }
+export type Meter = { count: number, unit: number };
+
 export type Tuplet = { id: number, size: number };
 
 // denominator and dots are what NoteCreator.length() expects

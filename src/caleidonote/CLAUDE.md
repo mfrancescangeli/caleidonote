@@ -42,7 +42,8 @@ fetches one more Symbol. Generators are lazy `function*`s, so infinite loops are
 | `PatternLibrary.tsx` | Load, save and delete controls under the pattern box |
 | `savedPatterns.ts` | Built-in examples (the first is the default) and saved patterns, in `localStorage` |
 | `Generator.tsx` | `Generator` interface, which feeds Symbols to the painter |
-| `PatternGenerator.tsx` | Implements it for a parsed pattern: beams, ties, tuplets, spacing |
+| `PatternGenerator.tsx` | Implements it for a parsed pattern, or anything that gives `Repetition`s: beams, ties, tuplets, spacing |
+| `script/`, `public/scriptWorker.js` | Scripts in JavaScript that make up music. See `script/README.md` |
 | `NoteCreator.tsx` | Music-to-Symbol builder: length, transpose, groups, ties, tuplets, chords, rests |
 | `NoteGroup.tsx` | Collects notes between start/end for beams, ties and tuplets |
 | `Fetcher.tsx` | Look-ahead buffer between generator and painter |
@@ -53,7 +54,7 @@ fetches one more Symbol. Generators are lazy `function*`s, so infinite loops are
 | `Queue.tsx` | Fixed-size ring buffer; does not check for overflow |
 | `pattern/` | Text notation for patterns: parser and note generator, no drawing. See `pattern/README.md` |
 | `PaintElements/glyphs.ts` | Outlines of the music symbols, from the font Bravura (OFL licence, in `public/`). `drawGlyph` in `DrawUtils.tsx` draws them |
-| `PaintElements/` | Drawable `Symbol`s: Note, Rest, Bar, Signature, Chord, Beam, BeamUnderBeam, Tie, NPlet, Staff |
+| `PaintElements/` | Drawable `Symbol`s: Note, Rest, Bar, Signature, TimeSignature, Chord, Beam, BeamUnderBeam, Tie, NPlet, Staff |
 
 Unused leftovers: `*.js_`, `index.html`, `Ols`, `Slider.tsx`, `PaintElements/PaintElement.tsx`.
 

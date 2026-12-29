@@ -1,7 +1,7 @@
 
 interface Painter {
-    //paint new elements and return the rightmost coordinate (in canvas X)
-    paint(context: CanvasRenderingContext2D): number;
+    //paint new elements and return the rightmost coordinate (in canvas X), or null if there is nothing to paint yet
+    paint(context: CanvasRenderingContext2D): number | null;
 
     //this notifies that the canvas is going out of sight (in canvas X)
     unpaint(upToX: number): void;

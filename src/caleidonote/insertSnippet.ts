@@ -6,6 +6,7 @@ export type SnippetKind =
     'setting' |  // replaces the same setting, or goes on a new line above the notes
     'order' |    // at the end of the setting under the cursor, or of the last one
     'comment' |  // at the end of the line
+    'code' |     // in a script, at the cursor
     'pattern';   // replaces everything
 
 export type Snippet = { kind: SnippetKind, text: string };
@@ -72,6 +73,9 @@ export function insertSnippet(text: string, selection: Selection, snippet: Snipp
     {
         case 'pattern':
             return { start: 0, end: text.length, text: snippet.text };
+
+        case 'code':
+            return { ...selection, text: snippet.text };
 
         case 'setting':
         {

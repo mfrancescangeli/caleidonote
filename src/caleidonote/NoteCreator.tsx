@@ -7,7 +7,8 @@ import Chord, {ChordType} from './PaintElements/Chord'
 import Tie from './PaintElements/Tie'
 import Bar from './PaintElements/Bar'
 import Signature from './PaintElements/Signature'
-import { BarStyle } from './pattern/types'
+import TimeSignature from './PaintElements/TimeSignature'
+import { BarStyle, Meter } from './pattern/types'
 import NPlet from './PaintElements/NPlet'
 import Symbol from './PaintElements/Symbol'
 import * as Utils from './PaintElements/Utils'
@@ -172,6 +173,14 @@ export class NoteCreator
         const { space } = this.context;
         const symbol = new Signature(signature, previous, this.cursor - 1.5 * space, this.context);
         // leaves room for a sharp or flat
+        this.cursor = symbol.centerX + symbol.bb.right() + 3 * space;
+        return symbol;
+    }
+
+    createTimeSignature = (meter: Meter)=>
+    {
+        const { space } = this.context;
+        const symbol = new TimeSignature(meter, this.cursor - 1.5 * space, this.context);
         this.cursor = symbol.centerX + symbol.bb.right() + 3 * space;
         return symbol;
     }

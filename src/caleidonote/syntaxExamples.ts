@@ -1,5 +1,5 @@
 import { Snippet, SnippetKind } from './insertSnippet';
-import { examples } from './savedPatterns';
+import { examples, scriptExamples } from './savedPatterns';
 
 // One line of the cheatsheet: what can be clicked, and what it does
 export type Entry = { snippets: (Snippet & { label?: string })[], about: string };
@@ -83,6 +83,58 @@ export const cheatsheet: Section[] =
     {
         title: 'Complete patterns',
         entries: examples.map(({ name, text }): Entry =>
+            ({ snippets: [{ kind: 'pattern', text, label: name }], about: '' }))
+    },
+];
+
+export const scriptCheatsheet: Section[] =
+[
+    {
+        title: 'Playing',
+        entries: [
+            entry('code', ["bar('x4 x2x x4 x4', 'C D E');"], 'one bar: its rhythm, and its notes in order'),
+            entry('code', ["bar('x4 x4 x4 x4', () => pick('C E G'));"], 'asks for each note'),
+            entry('code', ["play('\"Dm7\" DFAc');"], 'something written as a pattern'),
+            entry('code', ["play('CDEG', { transpose: random(-5, 6) });"], 'the same, somewhere else'),
+        ]
+    },
+    {
+        title: 'Rhythms',
+        entries: [
+            entry('code', ["'x4'", "'x2x'", "'x3x1'", "'z2x'", "'(3x2xx'"],
+                'x is a note, z a rest. Lengths work as in patterns, and start from a semiquaver in each rhythm'),
+            entry('code', ["bar(fillBar(['x4', 'x2x', 'xxxx']));"], 'chosen at random until the bar is full'),
+            entry('code', ["bar(fillBar({ 'x4': 3, 'x2x': 1 }));"], 'the same, with x4 three times as often'),
+        ]
+    },
+    {
+        title: 'Random choices',
+        entries: [
+            entry('code', ["pick('C D E')", "pick(['x4', 'x2x'])", "pick({ C: 3, D: 1 })"], 'one of them; numbers say how often'),
+            entry('code', ["walk('C D E F G A B c', 2)"], 'as the notes of bars: moves by 1 or 2 places at a time'),
+            entry('code', ['random(1, 4)'], 'a whole number, from 1 to 4'),
+            entry('code', ['chance(0.25)'], 'true one time out of four'),
+            entry('code', ["shuffle('C D E')"], 'all of them, in a new order'),
+        ]
+    },
+    {
+        title: 'Repeating',
+        entries: [
+            entry('code', ["times(2, () => bar('x4 x4 x4 x4'));"], 'twice'),
+            entry('code', ["forever(() => {\n  bar('x4 x4 x4 x4');\n});"],
+                'without an end. It comes last. If there is none, the whole script is repeated'),
+        ]
+    },
+    {
+        title: 'Options, for one bar or for all that follow',
+        entries: [
+            entry('code', ["set({ meter: '3/4' });", "set({ meter: '6/8' });"], 'how long bars are; 4/4 if left out'),
+            entry('code', ["set({ transpose: 3, signature: 'C' });"], 'also key, mode and move, as in patterns'),
+        ]
+    },
+    {
+        title: 'Complete scripts',
+        entries: scriptExamples.map(({ name, text }): Entry =>
             ({ snippets: [{ kind: 'pattern', text, label: name }], about: '' }))
     },
 ];

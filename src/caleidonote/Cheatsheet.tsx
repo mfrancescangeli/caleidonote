@@ -1,14 +1,14 @@
 import * as React from 'react';
-import { cheatsheet } from './syntaxExamples';
+import { Section } from './syntaxExamples';
 import { Snippet } from './insertSnippet';
 
-type Props = { onPick: (snippet: Snippet) => void };
+type Props = { sections: Section[], onPick: (snippet: Snippet) => void };
 
-// The notation at a glance. Every example is a button that puts it in the pattern box.
-const Cheatsheet: React.FunctionComponent<Props> = ({ onPick }) =>
+// The notation at a glance. Every example is a button that puts it in the box.
+const Cheatsheet: React.FunctionComponent<Props> = ({ sections, onPick }) =>
     <section id="cheatsheet" className="cheatsheet" aria-label="Syntax">
-        <p>Click an example to put it in the pattern. Ctrl+Z (⌘Z on a Mac) takes it back.</p>
-        {cheatsheet.map(({ title, entries }) =>
+        <p>Click an example to put it in the box. Ctrl+Z (⌘Z on a Mac) takes it back.</p>
+        {sections.map(({ title, entries }) =>
             <div key={title}>
                 <h4>{title}</h4>
                 {entries.map(({ snippets, about }, i) =>
@@ -18,7 +18,7 @@ const Cheatsheet: React.FunctionComponent<Props> = ({ onPick }) =>
                                 key={text}
                                 type="button"
                                 className={label ? undefined : 'code'}
-                                title={kind === 'pattern' ? 'Replaces the whole pattern' : undefined}
+                                title={kind === 'pattern' ? 'Replaces everything in the box' : undefined}
                                 onClick={() => onPick({ kind, text })}
                             >
                                 {label || text}

@@ -147,7 +147,13 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
         this.toScoreUnits(ctx);
         while (this.rightmostDrawn < untilX)
         {
-            this.rightmostDrawn = this.props.painter.paint(ctx);
+            const rightmost = this.props.painter.paint(ctx);
+            if (rightmost === null)
+            {
+                // nothing is ready: try again at the next frame
+                break;
+            }
+            this.rightmostDrawn = rightmost;
         }
         ctx.restore();
     }

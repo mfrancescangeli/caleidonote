@@ -29,6 +29,14 @@
 {
     max-width: 600px;
 }
+.modes
+{
+    margin-bottom: 12px;
+}
+.modes .run
+{
+    margin-left: 12px;
+}
 .pattern textarea
 {
     font-family: monospace;

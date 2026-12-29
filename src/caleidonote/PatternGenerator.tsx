@@ -8,7 +8,7 @@ import { mod } from './PaintElements/Utils';
 import { generatePattern, Repetition } from './pattern/generatePattern';
 import { signatureDegrees } from './pattern/music';
 import { Random } from './pattern/sequence';
-import { Pattern } from './pattern/types';
+import { Meter, Pattern } from './pattern/types';
 import { noteSpacing } from './spacing';
 
 // clear of the clef
@@ -23,22 +23,34 @@ const highestChord = -102;
 // between a sharp, flat or natural and the note before it: more than to its own note
 const minSignDistance = 7;
 
-// Turns a pattern into symbols, laying out one whole repetition at a time.
+// Gives one repetition at a time, or undefined if there is none ready yet
+export type Source = () => Repetition | undefined;
+
+// Turns a pattern, or anything else that gives repetitions, into symbols, one whole repetition at a time.
 // That way every beam exists, and has set the stems of its notes, before any of them is drawn.
 export class PatternGenerator implements Generator
 {
     private creator = new NoteCreator();
-    private repetitions: globalThis.Generator<Repetition>;
+    private source: Source;
     private pending: Symbol[] = [];
     private nextChordX = 0;
     // the last sharp or flat of each degree in the current bar
     private altInBar: { [degree: number]: number } = {};
     // the last key signature written; at the beginning there is none, as in C major
     private signature = 0;
+    private meter: Meter | null = null;
 
-    constructor(pattern: Pattern, random?: Random)
+    constructor(music: Pattern | Source, random?: Random)
     {
-        this.repetitions = generatePattern(pattern, random);
+        if (typeof music === 'function')
+        {
+            this.source = music;
+        }
+        else
+        {
+            const repetitions = generatePattern(music, random);
+            this.source = () => repetitions.next().value;
+        }
         this.creator.moveCursor(startX);
     }
 
@@ -51,7 +63,8 @@ export class PatternGenerator implements Generator
     {
         if (this.pending.length === 0)
         {
-            this.pending = this.layOut(this.repetitions.next().value);
+            const repetition = this.source();
+            this.pending = repetition ? this.layOut(repetition) : [];
         }
         const s = this.pending.shift();
         return s && { s, linkedToPrevious: false };
@@ -105,7 +118,7 @@ export class PatternGenerator implements Generator
         return alt !== (inBar === undefined ? inSignature : inBar);
     }
 
-    private layOut = ({ items, signature }: Repetition): Symbol[] =>
+    private layOut = ({ items, signature, meter }: Repetition): Symbol[] =>
     {
         const creator = this.creator;
         const symbols: Symbol[] = [];
@@ -127,6 +140,12 @@ export class PatternGenerator implements Generator
             symbols.push(creator.createSignature(signature, this.signature));
             this.signature = signature;
             this.altInBar = {};
+        }
+
+        if (meter && !(this.meter && this.meter.count === meter.count && this.meter.unit === meter.unit))
+        {
+            symbols.push(creator.createTimeSignature(meter));
+            this.meter = meter;
         }
 
         let beam: number | null = null;

@@ -1,10 +1,12 @@
 import { chooseTonic, chordOnStep, drawable, fifths, major, modeSignature, scalePitch } from './music';
 import { generateSteps, Random, Step } from './sequence';
-import { Mode, Pattern, Pitch, PlayedItem } from './types';
+import { Meter, Mode, Pattern, Pitch, PlayedItem } from './types';
 
 // One repetition of the lick, with the final pitches.
-// signature: number of sharps, or of flats if negative; null if it is not to be shown
-export type Repetition = { tonic: Pitch, mode: Mode, move: number, signature: number | null, items: PlayedItem[] };
+// signature: number of sharps, or of flats if negative; null if it is not to be shown.
+// meter: only where bars are counted, which is in scripts
+export type Repetition =
+    { tonic: Pitch, mode: Mode, move: number, signature: number | null, meter?: Meter, items: PlayedItem[] };
 
 const initial: Step =
 {

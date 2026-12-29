@@ -1,12 +1,13 @@
 import * as React from 'react';
 import { Button, TextField } from '@material-ui/core';
-import { deletePattern, examples, loadPatterns, NamedPattern, savePattern } from './savedPatterns';
+import { deletePattern, examples, loadPatterns, NamedPattern, savePattern, scriptExamples } from './savedPatterns';
 
 type Props =
 {
     text: string,
+    isScript: boolean,
     canSave: boolean,
-    onLoad: (text: string) => void
+    onLoad: (pattern: NamedPattern) => void
 };
 
 type State =
@@ -16,7 +17,7 @@ type State =
     storageFailed: boolean
 };
 
-// Loads, saves and deletes patterns by name
+// Loads, saves and deletes patterns and scripts by name
 class PatternLibrary extends React.Component<Props, State>
 {
     state: State = { name: '', saved: loadPatterns(), storageFailed: false };
@@ -25,11 +26,11 @@ class PatternLibrary extends React.Component<Props, State>
     {
         const [kind, index] = event.target.value.split(':');
         const isSaved = kind === 'saved';
-        const pattern = (isSaved ? this.state.saved : examples)[Number(index)];
+        const pattern = (isSaved ? this.state.saved : kind === 'script' ? scriptExamples : examples)[Number(index)];
         if (pattern)
         {
             this.setState({ name: isSaved ? pattern.name : '' });
-            this.props.onLoad(pattern.text);
+            this.props.onLoad(pattern);
         }
     }
 
@@ -44,14 +45,15 @@ class PatternLibrary extends React.Component<Props, State>
         const name = this.state.name.trim();
         if (name && this.props.canSave)
         {
-            this.update(() => savePattern({ name, text: this.props.text }));
+            const { text, isScript } = this.props;
+            this.update(() => savePattern(isScript ? { name, text, kind: 'script' } : { name, text }));
         }
     }
 
     private onDelete = () =>
     {
         const name = this.state.name.trim();
-        if (window.confirm(`Delete the pattern "${name}"?`))
+        if (window.confirm(`Delete "${name}"?`))
         {
             this.update(() => deletePattern(name));
         }
@@ -72,10 +74,12 @@ class PatternLibrary extends React.Component<Props, State>
     // The list shows the pattern that is in the box, if it is one of them
     private selected = (): string =>
     {
-        const find = (patterns: NamedPattern[]) => patterns.findIndex(p => p.text === this.props.text);
+        const find = (patterns: NamedPattern[]) => patterns.findIndex(p =>
+            p.text === this.props.text && (p.kind === 'script') === this.props.isScript);
         const saved = find(this.state.saved);
         const example = find(examples);
-        return saved >= 0 ? `saved:${saved}` : example >= 0 ? `example:${example}` : '';
+        const script = find(scriptExamples);
+        return saved >= 0 ? `saved:${saved}` : example >= 0 ? `example:${example}` : script >= 0 ? `script:${script}` : '';
     }
 
     render()
@@ -93,18 +97,19 @@ class PatternLibrary extends React.Component<Props, State>
                     select
                     SelectProps={{ native: true }}
                     InputLabelProps={{ shrink: true }}
-                    inputProps={{ "aria-label": "Load a pattern" }}
+                    inputProps={{ "aria-label": "Load a pattern or a script" }}
                     value={this.selected()}
                     onChange={this.onSelect}
                 >
-                    <option value="" disabled>Choose a pattern</option>
+                    <option value="" disabled>Choose a pattern or a script</option>
                     {saved.length > 0 && <optgroup label="Saved">{options('saved', saved)}</optgroup>}
-                    <optgroup label="Examples">{options('example', examples)}</optgroup>
+                    <optgroup label="Example patterns">{options('example', examples)}</optgroup>
+                    <optgroup label="Example scripts">{options('script', scriptExamples)}</optgroup>
                 </TextField>
                 <TextField
                     className="libraryField"
                     label="Name"
-                    inputProps={{ "aria-label": "Pattern name" }}
+                    inputProps={{ "aria-label": "Name to save it with" }}
                     value={name}
                     onChange={this.onNameChange}
                     error={storageFailed}

@@ -5,13 +5,11 @@ import Queue from "./Queue";
 export class Fetcher 
 {
     private m_generator : Generator | null = null;
-    private endOfGenerator = false;
     private m_buffer = new Queue<Symbol>(256);
 
     setGenerator = (generator: Generator)=>
     {
         this.m_generator = generator;
-        this.endOfGenerator = false;
         this.fetchToBuffer();
     }
 
@@ -29,7 +27,7 @@ export class Fetcher
     
     fetchSymbol = () : Symbol | undefined =>
     {
-        if (this.m_buffer.size() <= 1 && !this.endOfGenerator)
+        if (this.m_buffer.size() <= 1)
         {
             // make sure that we retrieve a whole chain of linked symbols after the one we have already
             do{
@@ -57,11 +55,11 @@ export class Fetcher
         if (next)
         {
             this.m_buffer.pushBack(next.s);
-            return next.linkedToPrevious && !this.endOfGenerator;
+            return next.linkedToPrevious;
         }
         else
         {
-            this.endOfGenerator = true;
+            // it may have something later
             return false;
         }
     }
