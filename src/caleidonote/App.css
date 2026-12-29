@@ -1,17 +1,82 @@
-.stoca
+:root
 {
-    position: relative;
-    left: 400;
-    width : 200;
-    background-color: black;
+    --panel: #26232b;
+    --line: #413c49;
+    --quiet: #b3acba;
+    --accent: #f0937a;
+    --wrong: #ff8f8f;
+    --code: "Cascadia Code", "SF Mono", SFMono-Regular, "JetBrains Mono", Menlo, Consolas, "Roboto Mono",
+        "DejaVu Sans Mono", monospace;
+}
+
+/* the loader, on one line if there is room */
+.library
+{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    margin-bottom: 20px;
+}
+.library .libraryField
+{
+    flex: 1 1 160px;
+    max-width: 300px;
+    margin-right: 16px;
+}
+.library .libraryLoad
+{
+    flex: 2 1 240px;
+    max-width: 460px;
+    margin-right: auto;
+    padding-right: 24px;
+}
+
+.controls
+{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 12px;
+}
+/* the padding holds the handle, which goes past both ends of the line */
+.slider
+{
+    flex: 1 1 200px;
+    max-width: 340px;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    padding: 12px 10px 12px 20px;
+    /* the handle is moved by an invisible strip, which would make a phone scroll sideways */
+    overflow: hidden;
+    color: var(--quiet);
+}
+.slider > span
+{
+    flex: none;
+    margin-right: 16px;
+}
+
+@media (max-width: 600px)
+{
+    .slider
+    {
+        flex-basis: 100%;
+        max-width: none;
+        padding-left: 0;
+    }
+    .slider > span
+    {
+        width: 48px;
+    }
 }
 
 .parentDiv
 {
     position: relative;
     overflow: hidden;
-    margin-bottom: 16px;
-    border: 1px solid black;
+    border: 1px solid var(--line);
+    border-radius: 6px;
 }
 .clef
 {
@@ -22,97 +87,160 @@
 .scrollingDiv
 {
     position: relative;
-    background-color: #fffff0;
 }
 
-.pattern
-{
-    max-width: 600px;
-}
-.modes
-{
-    margin-bottom: 12px;
-}
-.modes .run
-{
-    margin-left: 12px;
-}
-.pattern textarea
-{
-    font-family: monospace;
-}
-
-.library
+.editorBar
 {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
-    max-width: 600px;
+    margin: 20px 0 10px;
 }
-.library .libraryField
+.editorBar button
 {
-    flex: 1 1 180px;
-    margin-right: 12px;
+    margin-right: 8px;
+}
+.editorBar .syntaxButton
+{
+    margin-left: auto;
+    margin-right: 0;
 }
 
-/* the cheatsheet goes beside the pattern if there is room, else below */
-.editor
+.codeBox
 {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
+    display: grid;
+    min-height: 150px;
+    background-color: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
 }
-.editorColumn
+.codeBox:focus-within
 {
-    flex: 1 1 440px;
-    max-width: 600px;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+}
+.codeBox.wrong
+{
+    border-color: var(--wrong);
+}
+/* the coloured text and the one being typed are exactly on top of each other */
+.codeBox .code
+{
+    grid-area: 1 / 1;
+    box-sizing: border-box;
+    width: 100%;
     min-width: 0;
-    margin-right: 24px;
+    margin: 0;
+    padding: 14px 18px;
+    border: 0;
+    font: 17px/1.6 var(--code);
+    font-variant-ligatures: none;
+    letter-spacing: normal;
+    tab-size: 2;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+    word-break: normal;
 }
+.codeBox textarea.code
+{
+    height: 100%;
+    overflow: hidden;
+    resize: none;
+    outline: none;
+    background: none;
+    color: transparent;
+    caret-color: #f1ece2;
+}
+.codeBox textarea.code::selection
+{
+    background-color: rgba(240, 147, 122, 0.35);
+    color: transparent;
+}
+.codeEditor p
+{
+    min-height: 1.5em;
+    margin: 8px 0 0;
+    color: var(--quiet);
+    font-size: 14px;
+    line-height: 1.5;
+}
+.codeEditor p.wrong
+{
+    color: var(--wrong);
+}
+
+.token-comment { color: #968fa0; }
+.token-setting, .token-keyword { color: #c9a7f5; }
+.token-word { color: #7fd1c7; }
+.token-function { color: #7fd1c7; }
+.token-chord, .token-string { color: #f2c879; }
+.token-note { color: #f1ece2; }
+.token-length { color: #8fbcf4; }
+.token-sign { color: #f0937a; }
+.token-bar { color: #968fa0; }
+
 .cheatsheet
 {
-    flex: 1 1 320px;
-    max-height: 65vh;
+    max-height: 60vh;
     overflow-y: auto;
-    min-width: 0;
-    max-width: 640px;
-    font-size: 14px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    font-size: 15px;
+    line-height: 1.5;
 }
 .cheatsheet p
 {
-    margin: 0;
-    color: #555;
+    margin: 0 0 14px;
+    color: var(--quiet);
+}
+.cheatsheetSections
+{
+    columns: 380px;
+    column-gap: 40px;
+}
+.cheatsheetSection
+{
+    break-inside: avoid;
+    padding-bottom: 16px;
 }
 .cheatsheet h4
 {
-    margin: 14px 0 4px;
+    margin: 0 0 6px;
 }
 .cheatsheetEntry
 {
-    margin-bottom: 2px;
+    margin-bottom: 4px;
 }
 .cheatsheetEntry button
 {
-    margin: 0 4px 4px 0;
-    padding: 3px 7px;
-    border: 1px solid #c5cae9;
+    max-width: 100%;
+    margin: 0 6px 4px 0;
+    padding: 4px 9px;
+    border: 1px solid var(--line);
     border-radius: 4px;
-    background-color: #f3f4fb;
+    background-color: var(--panel);
     color: inherit;
-    font-size: 13px;
+    font: inherit;
+    font-size: 14px;
     text-align: left;
     cursor: pointer;
 }
 .cheatsheetEntry button.code
 {
-    font-family: monospace;
+    font-family: var(--code);
+    font-variant-ligatures: none;
     white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
 .cheatsheetEntry button:hover
 {
-    background-color: #dfe3f7;
+    border-color: var(--accent);
 }
-.cheatsheetEntry span
+.cheatsheetEntry button:focus-visible
 {
-    color: #555;
+    outline: 2px solid var(--accent);
+}
+.cheatsheetEntry > span
+{
+    color: var(--quiet);
 }

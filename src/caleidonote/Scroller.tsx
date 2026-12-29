@@ -1,6 +1,7 @@
 import * as React from 'react';
 import './App.css'
 import Painter from './Painter'
+import { ink, paper } from './theme'
 import Clef, { signatureX, staffPosition } from './Clef'
 
 type ScrollerProps =
@@ -105,6 +106,8 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
 
     private toScoreUnits = (ctx: CanvasRenderingContext2D) : void =>
     {
+        ctx.fillStyle = ink;
+        ctx.strokeStyle = ink;
         const scale = this.props.zoom * this.state.resolution;
         ctx.translate(0, ctx.canvas.height * staffPosition);
         ctx.scale(scale, scale);
@@ -219,7 +222,7 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
         const width = this.state ? this.state.width * widthRatio : 0;
         const resolution = this.state ? this.state.resolution : 1;
         return (
-        <div ref={this.mainDiv} className="parentDiv" style={{height}}>
+        <div ref={this.mainDiv} className="parentDiv" style={{height, backgroundColor: paper}}>
         {this.state && <canvas ref={this.canvas} className="scrollingDiv" style={{width, height}}
             width={Math.round(width * resolution)} height={Math.round(height * resolution)}/> }
         <Clef ref={this.clef} zoom={this.props.zoom} height={height}/>

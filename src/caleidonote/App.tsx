@@ -1,14 +1,15 @@
 import * as React from 'react';
-//import 'rc-slider/assets/index.css';
 import Scroller from './Scroller'
 import PainterNote from './PainterNote'
 import SimpleSlider from './SimpleSlider'
-import { Button, TextField } from '@material-ui/core'
+import { Button, MuiThemeProvider } from '@material-ui/core'
 import './App.css';
 import { FaPlay, FaPause } from 'react-icons/fa';
 import PatternGenerator from './PatternGenerator';
 import PatternLibrary from './PatternLibrary';
 import Cheatsheet from './Cheatsheet';
+import CodeEditor from './CodeEditor';
+import { theme } from './theme';
 import { insertSnippet, Snippet } from './insertSnippet';
 import { examples, NamedPattern, scriptExamples } from './savedPatterns';
 import { cheatsheet, scriptCheatsheet } from './syntaxExamples';
@@ -138,14 +139,14 @@ class App extends React.Component<{},AppState>
         this.setState({ ...this.readPattern(text), isScript: false } as AppState);
     }
 
-    private onPatternChange = (event:React.ChangeEvent<HTMLInputElement>) => {
+    private onPatternChange = (text: string) => {
         if (this.state.isScript)
         {
-            this.setState({ scriptText: event.target.value });
+            this.setState({ scriptText: text });
         }
         else
         {
-            this.setPattern(event.target.value);
+            this.setPattern(text);
         }
     }
 
@@ -199,45 +200,38 @@ class App extends React.Component<{},AppState>
         const error = isScript
             ? scriptError && (scriptError.line ? `Line ${scriptError.line}: ` : '') + scriptError.message
             : patternError && `Line ${patternError.line}, column ${patternError.column}: ${patternError.message}`;
+        const text = isScript ? scriptText : patternText;
         return (
-            <div>
-                <Button variant="contained" color="primary" onClick={this.onTogglePlay} aria-label={this.state.playing?"Pause":"Play"}>{this.state.playing?<FaPause/>:<FaPlay/>}</Button>
-                <SimpleSlider name= "Speed" vertical={false} min={10} max={1000} value={this.state.speed} onChange={this.onSpeedChange}/>
-                <SimpleSlider name="zoom" vertical={false} min={0.1} max={3} value={this.state.zoom} onChange={this.onZoomChange}/>
+            <MuiThemeProvider theme={theme}>
+                <PatternLibrary text={text} isScript={isScript} canSave={isScript || patternError === null} onLoad={this.onLoad}/>
+                <div className="controls">
+                    <Button variant="contained" color="primary" onClick={this.onTogglePlay} aria-label={this.state.playing?"Pause":"Play"}>{this.state.playing?<FaPause/>:<FaPlay/>}</Button>
+                    <SimpleSlider name="Speed" min={10} max={1000} value={this.state.speed} onChange={this.onSpeedChange}/>
+                    <SimpleSlider name="Zoom" min={0.1} max={3} value={this.state.zoom} onChange={this.onZoomChange}/>
+                </div>
                 {/* below the sliders: its height follows the zoom, and would move them during a drag */}
                 {painter && <Scroller zoom={this.state.zoom} speed={this.state.speed} playing={this.state.playing} painter={painter}/>}
-                <div className="editor">
-                    <div className="editorColumn">
-                        <div className="modes">
-                            <Button size="small" variant={isScript ? "text" : "outlined"} aria-pressed={!isScript} onClick={this.showPattern}>Pattern</Button>
-                            <Button size="small" variant={isScript ? "outlined" : "text"} aria-pressed={isScript} onClick={this.showScript}>Script</Button>
-                            {isScript && <Button size="small" variant="contained" color="primary" className="run" title="Ctrl+Enter" onClick={this.runScript}>Run</Button>}
-                        </div>
-                        <TextField
-                            className="pattern"
-                            label={isScript ? "Script" : "Pattern"}
-                            fullWidth
-                            multiline
-                            rows={4}
-                            rowsMax={isScript ? 24 : 12}
-                            variant="outlined"
-                            value={isScript ? scriptText : patternText}
-                            onChange={this.onPatternChange}
-                            onFocus={this.onPatternFocus}
-                            onKeyDown={this.onKeyDown}
-                            inputRef={this.patternBox}
-                            error={error !== null}
-                            helperText={error || (isScript ? "Press Run (Ctrl+Enter) to play your changes" : " ")}
-                            inputProps={{ spellCheck: false, autoCapitalize: "off", autoCorrect: "off" }}
-                        />
-                        <Button size="small" color="primary" onClick={this.onToggleSyntax} aria-expanded={showSyntax}>
-                            {showSyntax ? "Hide syntax" : "Syntax"}
-                        </Button>
-                        <PatternLibrary text={isScript ? scriptText : patternText} isScript={isScript} canSave={isScript || patternError === null} onLoad={this.onLoad}/>
-                    </div>
-                    {showSyntax && <Cheatsheet sections={isScript ? scriptCheatsheet : cheatsheet} onPick={this.onPickSnippet}/>}
+                <div className="editorBar">
+                    <Button variant={isScript ? "text" : "outlined"} aria-pressed={!isScript} onClick={this.showPattern}>Pattern</Button>
+                    <Button variant={isScript ? "outlined" : "text"} aria-pressed={isScript} onClick={this.showScript}>Script</Button>
+                    {isScript && <Button variant="contained" color="primary" title="Ctrl+Enter" onClick={this.runScript}>Run</Button>}
+                    <Button className="syntaxButton" color="primary" onClick={this.onToggleSyntax} aria-expanded={showSyntax}>
+                        {showSyntax ? "Hide syntax" : "Syntax"}
+                    </Button>
                 </div>
-            </div>
+                <CodeEditor
+                    label={isScript ? "Script" : "Pattern"}
+                    text={text}
+                    isScript={isScript}
+                    error={error}
+                    hint={isScript ? "Press Run (Ctrl+Enter) to play your changes" : "Changes play as you type"}
+                    inputRef={this.patternBox}
+                    onChange={this.onPatternChange}
+                    onFocus={this.onPatternFocus}
+                    onKeyDown={this.onKeyDown}
+                />
+                {showSyntax && <Cheatsheet sections={isScript ? scriptCheatsheet : cheatsheet} isScript={isScript} onPick={this.onPickSnippet}/>}
+            </MuiThemeProvider>
         );
     }
 }

@@ -3,6 +3,7 @@ import { glyphs } from './PaintElements/glyphs';
 import { glyphWidth } from './PaintElements/DrawUtils';
 import { signatureSigns } from './PaintElements/Signature';
 import { staffLineWidth } from './PaintElements/Staff';
+import { ink, paper } from './theme';
 
 // In the same units as the score: a staff space is 10, and y = 0 is the middle line
 const space = 10;
@@ -53,17 +54,17 @@ class Clef extends React.Component<ClefProps, ClefState>
                 viewBox={`0 ${-height*staffPosition/zoom} ${total} ${height/zoom}`}>
                 <defs>
                     <linearGradient id="clefFade">
-                        <stop offset={solid / total} stopColor="#fffff0"/>
-                        <stop offset="1" stopColor="#fffff0" stopOpacity="0"/>
+                        <stop offset={solid / total} stopColor={paper}/>
+                        <stop offset="1" stopColor={paper} stopOpacity="0"/>
                     </linearGradient>
                 </defs>
                 <rect x="0" y="-1000" width={total} height="2000" fill="url(#clefFade)"/>
                 {[-20, -10, 0, 10, 20].map(y =>
-                    <line key={y} x1="0" x2={total} y1={y} y2={y} stroke="black" strokeWidth={staffLineWidth * space}/>)}
+                    <line key={y} x1="0" x2={total} y1={y} y2={y} stroke={ink} strokeWidth={staffLineWidth * space}/>)}
                 {/* its curl goes round the line of the G */}
-                <path transform={`translate(8 10) ${glyphScale}`} d={glyphs.gClef.path}/>
+                <path transform={`translate(8 10) ${glyphScale}`} d={glyphs.gClef.path} fill={ink}/>
                 {visible.map(({ x, y }) =>
-                    <path key={x} transform={`translate(${signatureX + x * space} ${y * space}) ${glyphScale}`} d={glyphs[glyph].path}/>)}
+                    <path key={x} transform={`translate(${signatureX + x * space} ${y * space}) ${glyphScale}`} d={glyphs[glyph].path} fill={ink}/>)}
             </svg>
         );
     }

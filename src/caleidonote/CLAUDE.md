@@ -38,8 +38,10 @@ fetches one more Symbol. Generators are lazy `function*`s, so infinite loops are
 |---|---|
 | `App.tsx` | Pattern box, sliders and state; builds a new painter for every valid pattern |
 | `Cheatsheet.tsx`, `syntaxExamples.ts` | Syntax panel, and its contents |
+| `CodeEditor.tsx`, `Highlighted.tsx`, `highlight.ts` | Pattern and script box, with syntax colours. New script functions go in `highlight.ts` too |
+| `theme.ts`, `App.css` | Colours: the score is drawn with the ones in `theme.ts` |
 | `insertSnippet.ts` | Where a clicked example goes in the pattern text |
-| `PatternLibrary.tsx` | Load, save and delete controls under the pattern box |
+| `PatternLibrary.tsx` | Load, save and delete controls, at the top of the page |
 | `savedPatterns.ts` | Built-in examples (the first is the default) and saved patterns, in `localStorage` |
 | `Generator.tsx` | `Generator` interface, which feeds Symbols to the painter |
 | `PatternGenerator.tsx` | Implements it for a parsed pattern, or anything that gives `Repetition`s: beams, ties, tuplets, spacing |

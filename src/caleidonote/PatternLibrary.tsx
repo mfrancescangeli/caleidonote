@@ -92,7 +92,7 @@ class PatternLibrary extends React.Component<Props, State>
         return (
             <form className="library" onSubmit={this.onSave}>
                 <TextField
-                    className="libraryField"
+                    className="libraryLoad"
                     label="Load"
                     select
                     SelectProps={{ native: true }}
