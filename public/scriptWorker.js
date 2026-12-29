@@ -342,6 +342,47 @@
         return chords.map((chord, i) => ({ at: starts[Math.floor(i * starts.length / chords.length)], chord }));
     }
 
+    // The lowest and highest notes, in semitones
+    function parseRange(range)
+    {
+        const ends = toList(range, 'range').map(toPitch).map(toneOf);
+        if (ends.length !== 2 || ends[1] - ends[0] < 12)
+        {
+            throw new Error('range needs its lowest and highest notes, at least an octave apart, like \'C c\\\'\'');
+        }
+        return ends;
+    }
+
+    // All the octaves of some notes, inside a range
+    function inRange(notes, low, high)
+    {
+        const result = [];
+        notes.map(toPitch).forEach(({ degree, alt }) =>
+        {
+            for (let octave = -4; octave <= 6; ++octave)
+            {
+                const pitch = { degree: mod(degree, 7) + 7 * octave, alt };
+                const tone = toneOf(pitch);
+                if (tone >= low && tone <= high)
+                {
+                    result.push({ pitch, tone });
+                }
+            }
+        });
+        return result;
+    }
+
+    // The first note of a key like 'C' or 'Am', and the semitones of its scale from there
+    function parseKey(key)
+    {
+        const m = /^([A-G][#b]?)(m?)$/.exec(key);
+        if (!m)
+        {
+            throw new Error('Expected a key like \'C\' or \'Am\', found ' + JSON.stringify(key));
+        }
+        return { first: toPitch(parseChord(m[1]).notes[0]), isMinor: m[2] !== '', scale: m[2] ? [0, 2, 3, 5, 7, 8, 10] : majorScale };
+    }
+
     // ---- Melodies on chords
 
     // Notes on a beat, or held over one, belong to the chord. The last note before each of them can lead
@@ -356,12 +397,7 @@
             {
                 throw new Error('Unknown option "' + unknown + '" for line. There are: range, approach, chromatic');
             }
-            const ends = toList(range, 'range').map(toPitch).map(toneOf);
-            if (ends.length !== 2 || ends[1] - ends[0] < 12)
-            {
-                throw new Error('range needs its lowest and highest notes, at least an octave apart, like \'C c\\\'\'');
-            }
-            [this.low, this.high] = ends;
+            [this.low, this.high] = parseRange(range);
             this.approach = approach;
             this.chromatic = chromatic;
             this.source = typeof source === 'function' ? source
@@ -388,29 +424,15 @@
             return this.bars[bar];
         }
 
-        // All the octaves of some notes, inside the range
-        inRange(notes)
+        inside(notes)
         {
-            const result = [];
-            notes.map(toPitch).forEach(({ degree, alt }) =>
-            {
-                for (let octave = -4; octave <= 6; ++octave)
-                {
-                    const pitch = { degree: mod(degree, 7) + 7 * octave, alt };
-                    const tone = toneOf(pitch);
-                    if (tone >= this.low && tone <= this.high)
-                    {
-                        result.push({ pitch, tone });
-                    }
-                }
-            });
-            return result;
+            return inRange(notes, this.low, this.high);
         }
 
         // Near the last note, and more often in the same direction. steps: how many notes there are to get there
         chooseTarget(chord, steps)
         {
-            const all = this.inRange(chord.notes);
+            const all = this.inside(chord.notes);
             if (!this.last)
             {
                 const middle = (this.low + this.high) / 2;
@@ -426,7 +448,7 @@
 
         chooseApproach(target, chord)
         {
-            const steps = this.inRange(chord.scale).filter(({ tone }) => tone !== target.tone && Math.abs(tone - target.tone) <= 2);
+            const steps = this.inside(chord.scale).filter(({ tone }) => tone !== target.tone && Math.abs(tone - target.tone) <= 2);
             const semitones = semitonesAround(target.pitch).map(pitch => ({ pitch, tone: toneOf(pitch) }))
                 .filter(({ tone }) => tone >= this.low && tone <= this.high);
             const notes = steps.length === 0 || Math.random() < this.chromatic ? semitones : steps;
@@ -437,9 +459,11 @@
         // A note of the scale on the way to another one, that is some notes away
         chooseStep(goal, chord, notesLeft)
         {
-            const scale = this.inRange(chord.scale);
+            const scale = this.inside(chord.scale);
             const from = this.last || goal;
-            const near = scale.filter(({ tone }) => tone !== from.tone && Math.abs(tone - from.tone) <= 4);
+            // not too far to get there without a leap: there is always a note 3 or 4 semitones closer
+            const near = scale.filter(({ tone }) => tone !== from.tone && Math.abs(tone - from.tone) <= 4
+                && Math.abs(tone - goal.tone) <= 3 * notesLeft + 2);
             return choose((near.length > 0 ? near : scale).map(note =>
             {
                 // how far it would still have to go for each note left
@@ -686,22 +710,29 @@
             return parseChords(names, semitones);
         },
 
+        // The notes of a key inside a range, from the lowest
+        scaleIn: (key, range = 'C c') =>
+        {
+            const { first, scale } = parseKey(key);
+            const [low, high] = parseRange(range);
+            return inRange(scale.map((tone, step) => toNote(spell(toneOf(first) + tone, first.degree + step))), low, high)
+                .sort((a, b) => a.tone - b.tone).map(({ pitch }) => toNote(pitch));
+        },
+
         // The seven chords of a key, like 'C' or 'Am', from its first note. They are played with its notes
         chordsIn: (key, size = 4) =>
         {
-            const m = /^([A-G][#b]?)(m?)$/.exec(key);
-            if (!m || (size !== 3 && size !== 4))
+            if (size !== 3 && size !== 4)
             {
-                throw new Error(m ? 'Chords in a key have 3 or 4 notes' : 'Expected a key like \'C\' or \'Am\', found ' + JSON.stringify(key));
+                throw new Error('Chords in a key have 3 or 4 notes');
             }
-            const first = toPitch(parseChord(m[1]).notes[0]);
-            const scale = m[2] ? [0, 2, 3, 5, 7, 8, 10] : majorScale;
+            const { first, isMinor, scale } = parseKey(key);
             const types = size === 3 ? ['', 'm', 'm', '', '', 'm', 'dim'] : ['maj7', 'm7', 'm7', 'maj7', '7', 'm7', 'm7b5'];
             return scale.map((tone, step) =>
             {
                 const own = scale.map((_, i) => scale[(step + i) % 7] + (step + i >= 7 ? 12 : 0) - tone);
                 const pitch = spell(toneOf(first) + tone, first.degree + step);
-                return makeChord({ degree: mod(pitch.degree, 7), alt: pitch.alt }, types[(step + (m[2] ? 5 : 0)) % 7], own);
+                return makeChord({ degree: mod(pitch.degree, 7), alt: pitch.alt }, types[(step + (isMinor ? 5 : 0)) % 7], own);
             });
         },
 
