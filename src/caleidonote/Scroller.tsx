@@ -5,7 +5,8 @@ import Sound from './Sound'
 import { Swing } from './jazz'
 import { Voice } from './voices'
 import { ink, paper } from './theme'
-import Clef, { signatureX, staffPosition } from './Clef'
+import Clef, { signatureX, space, staffPosition } from './Clef'
+import { glyphWidth } from './PaintElements/DrawUtils'
 
 type ScrollerProps =
 {
@@ -43,6 +44,8 @@ const baseHeight = 220;
 const playX = 140;
 // or further left, if the screen is too narrow
 const furthestPlay = 0.6;
+// Positions are the ones of the middle of notes, but they are played as soon as their left end gets there
+const halfNote = glyphWidth('noteheadBlack') / 2 * space;
 
 // How long before its time a sound is given to the sound card, in seconds, besides the time it takes to be heard
 const soundAhead = 0.1;
@@ -190,7 +193,7 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
         const beatsPerSecond = bpm / 60;
         if (this.time === null)
         {
-            this.time = painter.startAt(this.playX());
+            this.time = painter.startAt(this.playX() + halfNote);
         }
         if (this.time === null)
         {
@@ -230,7 +233,7 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
             }
             this.lastSound = Math.max(this.lastSound, until);
         }
-        return (this.playX() - x) * zoom;
+        return (this.playX() + halfNote - x) * zoom;
     }
 
     // The score area grows when zooming in, so that nothing is cut off

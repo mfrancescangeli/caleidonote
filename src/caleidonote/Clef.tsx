@@ -6,7 +6,7 @@ import { staffLineWidth } from './PaintElements/Staff';
 import { ink, paper } from './theme';
 
 // In the same units as the score: a staff space is 10, and y = 0 is the middle line
-const space = 10;
+export const space = 10;
 const fade = 14;
 const glyphScale = `scale(${space / 250})`;
 

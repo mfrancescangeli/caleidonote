@@ -136,7 +136,7 @@
     position: relative;
 }
 
-/* where the notes are at each click of the metronome: a small triangle at the top and one at the bottom */
+/* where the left end of the notes is at each click of the metronome: a small triangle at the top and one at the bottom */
 .playMark
 {
     position: absolute;
