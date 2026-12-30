@@ -352,7 +352,7 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
         {this.state && <canvas ref={this.canvas} className="scrollingDiv" style={{width, height}}
             width={Math.round(width * resolution)} height={Math.round(height * resolution)}/> }
         {this.state && (this.props.metronome || this.props.playNotes || this.props.playChords) && <div className="playMark" style={{left: this.playX() * this.props.zoom}}/>}
-        <Clef ref={this.clef} zoom={this.props.zoom} height={height}/>
+        <Clef ref={this.clef} clef={this.props.painter.clef} zoom={this.props.zoom} height={height}/>
         </div>
         );
     }

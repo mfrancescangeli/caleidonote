@@ -6,6 +6,7 @@ import Generator from './Generator';
 import Fetcher from './Fetcher';
 import Timeline, { SoundingNote } from './Timeline';
 import { playJazz, Swing, swingTime } from './jazz';
+import { Clef } from './clefs';
 import { PlayedChord, SoundingChord, voicing } from './voicing';
 
 // In crotchets. Notes can be tied without an end, but it is not worth looking further than this
@@ -19,6 +20,7 @@ const tolerance = 0.001;
 
 class PainterNote implements Painter
 {
+    clef: Clef;
     leftmost: number = 0;
     offset: number = 0;
     rightmost: number = 0;
@@ -36,6 +38,7 @@ class PainterNote implements Painter
 
     constructor(generator: Generator)
     {
+        this.clef = generator.clef;
         this.fetcher.setGenerator(generator);
         this.fetcher.getBackgroundSymbols().forEach(s=>this.addBackgroundSymbol(s));
     }

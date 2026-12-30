@@ -1,3 +1,5 @@
+import { bass, Clef, treble } from './clefs';
+
 // The sounds that notes can have, made of a few simple waves
 
 // times: how many times higher than the note. level: how loud, for a note of loudness 1.
@@ -80,9 +82,11 @@ export const voices = [ePiano, horn, organ, vibes];
 export const chordVoices = [ePiano, vibes, chordOrgan, strings];
 
 // Music is written for the instrument, and sounds higher or lower than that. semitones: how much
-export const instruments =
+// The clef too depends on the instrument
+export const instruments: { name: string, semitones: number, clef: Clef, about: string }[] =
 [
-    { name: 'C', semitones: 0, about: 'sounds as written' },
-    { name: 'B\u266d', semitones: -2, about: 'a written C sounds as B\u266d, like a trumpet' },
-    { name: 'E\u266d', semitones: -9, about: 'a written C sounds as E\u266d, like an alto sax' }
+    { name: 'C', semitones: 0, clef: treble, about: 'sounds as written' },
+    { name: 'B\u266d', semitones: -2, clef: treble, about: 'a written C sounds as B\u266d, like a trumpet' },
+    { name: 'E\u266d', semitones: -9, clef: treble, about: 'a written C sounds as E\u266d, like an alto sax' },
+    { name: 'Bass clef', semitones: 0, clef: bass, about: 'two octaves lower, sounds as written, like a cello or a trombone' }
 ];

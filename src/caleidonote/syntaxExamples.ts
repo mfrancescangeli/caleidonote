@@ -13,7 +13,7 @@ export const cheatsheet: Section[] =
     {
         title: 'Notes',
         entries: [
-            entry('notes', ['C', 'c'], 'middle C, and an octave higher'),
+            entry('notes', ['C', 'c'], 'middle C, and an octave higher (two octaves lower in bass clef)'),
             entry('notes', ['C,', "c'"], 'further octaves down and up'),
             entry('notes', ['^F', '_B'], 'sharp, flat'),
             entry('notes', ['(3CDE', '(3CzE'], 'triplet, also with rests; any number from 2 to 9'),

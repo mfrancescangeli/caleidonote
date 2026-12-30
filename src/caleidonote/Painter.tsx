@@ -1,9 +1,12 @@
 import { Beat } from './Timeline'
 import { PlayedNote, Swing } from './jazz'
 import { PlayedChord } from './voicing'
+import { Clef } from './clefs'
 
 
 interface Painter {
+    clef: Clef;
+
     //paint new elements and return the rightmost coordinate (in canvas X), or null if there is nothing to paint yet
     paint(context: CanvasRenderingContext2D): number | null;
 

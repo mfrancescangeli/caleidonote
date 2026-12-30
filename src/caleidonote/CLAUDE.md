@@ -59,11 +59,12 @@ than the time that the device takes to make them heard (`latency`).
 | `Fetcher.tsx` | Look-ahead buffer between generator and painter |
 | `Painter.tsx`, `PainterNote.tsx` | Painter interface and its implementation |
 | `Scroller.tsx` | Animation and canvas |
-| `Clef.tsx` | Treble clef and current key signature, fixed on top of the sliding canvas. Scroller tells it every frame which signature is passing |
+| `clefs.ts` | Treble and bass clef. In bass clef all of the music goes two octaves lower, both on the staff and in the sound |
+| `Clef.tsx` | The clef and current key signature, fixed on top of the sliding canvas. Scroller tells it every frame which signature is passing |
 | `spacing.ts` | Length of a note, and room given to it |
 | `Timeline.ts` | From time to position in the score, beat by beat |
 | `jazz.ts` | Swing, accents and note lengths of a jazz player, applied to the notes just before they sound |
-| `voices.ts` | The sounds to choose from, and the transposing instruments: the score is written for them, only the sound moves |
+| `voices.ts` | The sounds to choose from, and the instruments. For transposing ones the score stays as it is and only the sound moves; one reads the bass clef |
 | `voicing.ts` | The notes played for a chord name |
 | `OptionsPanel.tsx` | Options that are set once in a while. What is used while playing goes in the bar in `App.tsx` instead |
 | `Sound.ts` | The metronome and the notes, with Web Audio |
@@ -79,6 +80,7 @@ Unused leftovers: `*.js_`, `index.html`, `Ols`, `Slider.tsx`, `PaintElements/Pai
 - **Pitch** is a diatonic degree (C=0 ... B=6, +7 per octave) plus `alt` (-1 flat, +1 sharp).
   `transpose` is in semitones. `NoteCreator.deg()` applies it and picks the spelling from
   `transposePreferredNote`. Pitch 0 is middle C on a treble staff.
+  `Note.pitch` is the place on the staff instead: in another clef it is moved by `clef.steps`.
 - **Duration** is `power`, a power of two: 0 whole, -2 quarter, -4 sixteenth. Use `nc.length(16)`.
 - **Coordinates**: `context.space` (10) is the gap between staff lines. y=0 is the middle line.
   `centerX`/`centerY` are absolute; `bb` is relative to them.

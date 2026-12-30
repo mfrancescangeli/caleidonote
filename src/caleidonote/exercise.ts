@@ -26,8 +26,8 @@ export const levels: { [level in Level]: Description } =
     },
     range: {
         name: 'Range',
-        about: ['one octave, from middle C', 'up to the top line', 'one ledger line below and above', 'two ledger lines',
-            'three ledger lines'],
+        about: ['one octave, from C to C', 'an octave and a half', 'almost two octaves', 'more than two octaves',
+            'almost three octaves'],
     },
 };
 

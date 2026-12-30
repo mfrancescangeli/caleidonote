@@ -12,7 +12,7 @@ The lick is always written as if in C major. Without settings it means exactly w
 
 | Write | Meaning |
 |---|---|
-| `C D E`, `c d e` | notes from middle C, and an octave higher |
+| `C D E`, `c d e` | notes from middle C, and an octave higher. In bass clef, everything is two octaves lower |
 | `C,` `c'` | an octave down, an octave up |
 | `^F` `_B` | sharp, flat; for that note only, applied after the mode |
 | `C2` `C/2` `C/` `C3/2` | length, multiplying `L:` (never the length before it) |

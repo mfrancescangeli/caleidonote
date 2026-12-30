@@ -1,3 +1,4 @@
+import { Clef, treble } from './clefs';
 import { Generator } from './Generator';
 import { NoteCreator } from './NoteCreator';
 import Beam from './PaintElements/Beam';
@@ -43,7 +44,8 @@ export type Source = () => Repetition | undefined;
 // That way every beam exists, and has set the stems of its notes, before any of them is drawn.
 export class PatternGenerator implements Generator
 {
-    private creator = new NoteCreator();
+    clef: Clef;
+    private creator: NoteCreator;
     private source: Source;
     private pending: Symbol[] = [];
     // the last note, if it is tied to the next repetition, and what waits because it goes after that tie
@@ -65,8 +67,10 @@ export class PatternGenerator implements Generator
     private chords: SoundingChord[] = [];
     private lastNote: SoundingNote | null = null;
 
-    constructor(music: Pattern | Source, random?: Random)
+    constructor(music: Pattern | Source, random?: Random, clef: Clef = treble)
     {
+        this.clef = clef;
+        this.creator = new NoteCreator(clef);
         if (typeof music === 'function')
         {
             this.source = music;
@@ -133,7 +137,7 @@ export class PatternGenerator implements Generator
         }
         else
         {
-            this.lastNote = { time, duration: length, tone: toTone(item), open: item.tied };
+            this.lastNote = { time, duration: length, tone: toTone(item) + 12 * this.clef.octaves, open: item.tied };
             this.notes.push(this.lastNote);
         }
     }

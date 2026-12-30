@@ -53,7 +53,7 @@ const OptionsPanel: React.FunctionComponent<Props> = ({ options, isOn, onChange 
             <div>
                 <h4>Sound</h4>
                 <Choice name="Instrument" names={instruments.map(({ name }) => name)} value={instrument}
-                    about={instruments[instrument].about} hint={needs(isOn.notes || isOn.chords, 'Notes or Chords')}
+                    about={instruments[instrument].about} hint={null}
                     onChange={value => onChange({ instrument: value })}/>
                 <Choice name="Notes" names={voices.map(({ name }) => name)} value={voice}
                     about={voices[voice].about} hint={needs(isOn.notes, 'Notes')} onChange={value => onChange({ voice: value })}/>

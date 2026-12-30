@@ -21,7 +21,8 @@ import { examples, exerciseExamples, NamedPattern, scriptExamples } from './save
 import { cheatsheet, scriptCheatsheet } from './syntaxExamples';
 import ScriptRunner, { ScriptError } from './script/ScriptRunner';
 import { parsePattern } from './pattern/parsePattern';
-import { ParseError } from './pattern/types';
+import { ParseError, Pattern } from './pattern/types';
+import { Clef, treble } from './clefs';
 
 type Mode = 'pattern' | 'script' | 'exercise';
 
@@ -49,6 +50,9 @@ class App extends React.Component<{},AppState>
     private patternBox = React.createRef<HTMLTextAreaElement>();
     private cursorPlaced = false;
     private runner: ScriptRunner | null = null;
+    // the last ones that could be played
+    private pattern: Pattern | null = null;
+    private code = '';
     private sound = new Sound();
 
     constructor(props: any)
@@ -69,16 +73,22 @@ class App extends React.Component<{},AppState>
             exercise: readExercise(exerciseExamples[0].text),
             scriptText: scriptExamples[0].text,
             scriptError: null,
-            ...this.readPattern(examples[0].text)
+            ...this.readPattern(examples[0].text, treble)
         }
     }
 
+    private clef = (): Clef => instruments[this.state.options.instrument].clef;
+
     // While the text has a mistake the last good pattern keeps playing
-    private readPattern(patternText: string): Pick<AppState, 'patternText' | 'patternError'> & { painter?: PainterNote }
+    private readPattern(patternText: string, clef = this.clef()): Pick<AppState, 'patternText' | 'patternError'> & { painter?: PainterNote }
     {
         const result = parsePattern(patternText);
+        if (result.ok)
+        {
+            this.pattern = result.pattern;
+        }
         return result.ok
-            ? { patternText, patternError: null, painter: new PainterNote(new PatternGenerator(result.pattern)) }
+            ? { patternText, patternError: null, painter: new PainterNote(new PatternGenerator(result.pattern, undefined, clef)) }
             : { patternText, patternError: result.error };
     }
 
@@ -101,9 +111,10 @@ class App extends React.Component<{},AppState>
     private run = (code: string) =>
     {
         this.stopScript();
+        this.code = code;
         this.setState({ scriptError: null });
         const runner: ScriptRunner = new ScriptRunner(code,
-            () => this.setState({ painter: new PainterNote(new PatternGenerator(runner.next)) }),
+            () => this.setState({ painter: new PainterNote(new PatternGenerator(runner.next, undefined, this.clef())) }),
             scriptError => this.setState({ scriptError }));
         this.runner = runner;
     }
@@ -199,8 +210,27 @@ class App extends React.Component<{},AppState>
         {
             this.sound.setVolumes(change.volumes);
         }
-        this.setState(({ options }) => ({ options: { ...options, ...change } }));
+        const clef = this.clef();
+        this.setState(({ options }) => ({ options: { ...options, ...change } }), () =>
+        {
+            if (this.clef() !== clef)
+            {
+                this.writeAgain();
+            }
+        });
     };
+
+    // In another clef. It starts from the beginning, but with the same music as before if there is a mistake in the text
+    private writeAgain = () => {
+        if (this.state.mode !== 'pattern')
+        {
+            this.run(this.code);
+        }
+        else if (this.pattern)
+        {
+            this.setState({ painter: new PainterNote(new PatternGenerator(this.pattern, undefined, this.clef())) });
+        }
+    }
 
     private setPattern = (text: string) => {
         this.setState({ ...this.readPattern(text), mode: 'pattern' } as AppState);

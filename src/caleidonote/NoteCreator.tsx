@@ -14,6 +14,7 @@ import Symbol from './PaintElements/Symbol'
 import * as Utils from './PaintElements/Utils'
 import Staff from './PaintElements/Staff'
 import NoteGroup from './NoteGroup'
+import { Clef, treble } from './clefs'
 
 export const flat = -1;
 export const sharp = 1;
@@ -67,6 +68,7 @@ export class NoteCreator
     private context: NotePaintContext = {space: 10};
     private cursor = 0;
     private linkedToPrevious = false;
+    private clef: Clef;
 
     isLinkedToPrevious = ()=>{return this.linkedToPrevious;}
     
@@ -138,8 +140,9 @@ export class NoteCreator
     call yield* noteAdder.f() for each one. This is amazing :-)
     */
     
-    constructor()
+    constructor(clef: Clef = treble)
     {
+        this.clef = clef;
         this.group.onNewNote = (note: Note) : boolean =>
         {
             if ( this.power >= -2 )
@@ -172,7 +175,7 @@ export class NoteCreator
     createSignature = (signature: number, previous: number)=>
     {
         const { space } = this.context;
-        const symbol = new Signature(signature, previous, this.cursor - 1.5 * space, this.context);
+        const symbol = new Signature(signature, previous, this.clef, this.cursor - 1.5 * space, this.context);
         // leaves room for a sharp or flat
         this.cursor = symbol.centerX + symbol.bb.right() + 3 * space;
         return symbol;
@@ -338,7 +341,7 @@ export class NoteCreator
         {
             this.deg(deg, alt);
         }
-        var note = new Note(this.power, this.currNote, this.alt, this.cursor, this.context);
+        var note = new Note(this.power, this.currNote + this.clef.steps, this.alt, this.cursor, this.context);
         if (this.dots > 0)
         {
             note.dots = this.dots; 
