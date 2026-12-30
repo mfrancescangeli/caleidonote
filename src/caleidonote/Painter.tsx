@@ -28,12 +28,13 @@ interface Painter {
     beatsBetween(after: number, until: number): Beat[];
 
     // the notes that are heard from this time, with all of their length. With swing they can be later than
-    // they are written, and are a little different every time
-    notesBetween(after: number, until: number, swing: Swing): PlayedNote[];
+    // they are written, and are a little different every time. The faster they are, the less they swing:
+    // without beatsPerSecond they are slow
+    notesBetween(after: number, until: number, swing: Swing, beatsPerSecond?: number): PlayedNote[];
 
     // the same for chords. They last until the next one, and are played again in every bar
     // semitones: moves them, but keeps them low
-    chordsBetween(after: number, until: number, swing: Swing, semitones?: number): PlayedChord[];
+    chordsBetween(after: number, until: number, swing: Swing, semitones?: number, beatsPerSecond?: number): PlayedChord[];
 
     // paint background
     paintBackground(context: CanvasRenderingContext2D): void;

@@ -5,14 +5,15 @@ import Queue from './Queue';
 import Generator from './Generator';
 import Fetcher from './Fetcher';
 import Timeline, { SoundingNote } from './Timeline';
-import { playJazz, Swing, swingTime } from './jazz';
+import { phraseAfter, playJazz, Swing, swingRatio, swingTime } from './jazz';
 import { Clef } from './clefs';
 import { PlayedChord, SoundingChord, voicing } from './voicing';
 
 // In crotchets. Notes can be tied without an end, but it is not worth looking further than this
 const longestNote = 32;
 // How long notes are kept after they start: if the music stops, the last ones can be asked for again
-const kept = 2;
+// They also tell how busy a phrase is
+const kept = 4;
 // The most that swing can move a note, and more
 const latest = 0.5;
 const longestChord = 8;
@@ -35,6 +36,9 @@ class PainterNote implements Painter
     private timeline = new Timeline();
     private notes: SoundingNote[] = [];
     private chords: SoundingChord[] = [];
+    // where the second note of a pair falls, for the crotchets that are playing
+    private ratios: { start: number, ratio: number }[] = [];
+    private swing: Swing | null = null;
 
     constructor(generator: Generator)
     {
@@ -137,8 +141,38 @@ class PainterNote implements Painter
         return this.withBeats(() => this.timeline.beatAt(time));
     }
 
-    notesBetween = (after: number, until: number, swing: Swing) =>
+    // Where a time goes with swing. For what is about to sound it is decided only once: otherwise, while the speed
+    // is changing, a note could move over the time that has been played already, and be heard twice or never
+    private swingAt = (time: number, until: number, swing: Swing, beatsPerSecond: number) =>
     {
+        // to know how busy the phrase is
+        this.beatAt(time + phraseAfter);
+        const ratioAt = (start: number, pair: number): number =>
+        {
+            const decided = this.ratios.find(one => Math.abs(one.start - start) < tolerance);
+            if (decided)
+            {
+                return decided.ratio;
+            }
+            const ratio = swingRatio(swing, start, pair, this.notes, beatsPerSecond);
+            if (start <= until)
+            {
+                this.ratios.push({ start, ratio });
+            }
+            return ratio;
+        };
+        return swingTime(time, ratioAt, this.beatAt, this.notes);
+    }
+
+    private forgetSwing = (after: number, swing: Swing) =>
+    {
+        this.ratios = swing === this.swing ? this.ratios.filter(({ start }) => start > after - kept) : [];
+        this.swing = swing;
+    }
+
+    notesBetween = (after: number, until: number, swing: Swing, beatsPerSecond = 0) =>
+    {
+        this.forgetSwing(after, swing);
         while (this.notes.length > 0 && this.notes[0].time < after - kept)
         {
             this.notes.shift();
@@ -153,12 +187,13 @@ class PainterNote implements Painter
         });
         // to know which notes are in the beats where they start and end
         found.forEach(note => { this.beatAt(note.time); this.beatAt(note.time + note.duration); });
-        return found.map(note => playJazz(note, this.notes, swing, this.beatAt))
+        return found.map(note => playJazz(note, this.notes, swing, time => this.swingAt(time, until, swing, beatsPerSecond)))
             .filter(({ time }) => time > after && time <= until);
     }
 
-    chordsBetween = (after: number, until: number, swing: Swing, semitones: number = 0): PlayedChord[] =>
+    chordsBetween = (after: number, until: number, swing: Swing, semitones: number = 0, beatsPerSecond = 0): PlayedChord[] =>
     {
+        this.forgetSwing(after, swing);
         const from = after - latest;
         // the last one of them can still be heard
         while (this.chords.length > 1 && this.chords[1].time <= from)
@@ -177,7 +212,7 @@ class PainterNote implements Painter
             .sort((a, b) => a - b)
             // if two are at the same time, the second name is the one that counts
             .filter((time, i, all) => i === 0 || time > all[i - 1] + tolerance);
-        const swung = (time: number) => swingTime(time, swing.ratio, this.beatAt, this.notes).time;
+        const swung = (time: number) => this.swingAt(time, until, swing, beatsPerSecond).time;
         return starts
             .map((start, i) =>
             {

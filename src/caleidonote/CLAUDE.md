@@ -63,7 +63,7 @@ than the time that the device takes to make them heard (`latency`).
 | `Clef.tsx` | The clef and current key signature, fixed on top of the sliding canvas. Scroller tells it every frame which signature is passing |
 | `spacing.ts` | Length of a note, and room given to it |
 | `Timeline.ts` | From time to position in the score, beat by beat |
-| `jazz.ts` | Swing, accents and note lengths of a jazz player, applied to the notes just before they sound |
+| `jazz.ts` | Swing, accents and note lengths of a jazz player, applied to the notes just before they sound. Swing depends on the notes per second: it evens out as they get faster |
 | `voices.ts` | The sounds to choose from, and the instruments. For transposing ones the score stays as it is and only the sound moves; one reads the bass clef |
 | `voicing.ts` | The notes played for a chord name |
 | `OptionsPanel.tsx` | Options that are set once in a while. What is used while playing goes in the bar in `App.tsx` instead |

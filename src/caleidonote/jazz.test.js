@@ -122,3 +122,78 @@ it('gives every note once, frame after frame', () =>
     expect(found.filter(n => n.time < 79.9).length).toBe(160);
     found.slice(1).forEach((n, i) => expect(n.time).toBeGreaterThan(found[i].time));
 });
+
+describe('the faster the notes, the less they swing', () =>
+{
+    const at = (text, until, bpm, swing = hard) =>
+    {
+        const painter = new PainterNote(patternOf(text));
+        painter.beatAt(until + 1);
+        return painter.notesBetween(-Infinity, until - 0.01, swing, bpm / 60).map(n => n.time);
+    };
+    const ratios = [40, 75, 120, 160, 200, 240].map(bpm => at('C2D2E2F2', 2, bpm)[1]);
+
+    it('with the tempo', () =>
+    {
+        expect(ratios[0]).toBeCloseTo(2/3);
+        expect(ratios[1]).toBeCloseTo(2/3);
+        ratios.slice(2).forEach((ratio, i) => expect(ratio).toBeLessThan(ratios[i + 1] - 0.01));
+        expect(ratios[5]).toBeGreaterThan(0.52);
+        expect(ratios[5]).toBeLessThan(0.56);
+    });
+
+    it('evenly in a steady line, from its first note', () =>
+    {
+        const times = at('C2D2E2F2G2A2B2c2', 12, 160);
+        times.filter((_, i) => i % 2 === 1).forEach((time, i) => expect(time - i).toBeCloseTo(ratios[3]));
+    });
+
+    it('with semiquavers', () =>
+    {
+        // as fast as quavers at 240
+        expect(at('CDEF GABc', 2, 120)[1] * 2).toBeCloseTo(ratios[5]);
+    });
+
+    it('with how busy the phrase is', () =>
+    {
+        const second = text => at(text, 4, 120)[1];
+        const calm = second('C2D2 E4 F4 G4');
+        const steady = second('C2D2 E2F2 G2A2 B2c2');
+        const busy = second('C2D2 E1FGA Bcde f4');
+        expect(calm).toBeGreaterThan(steady + 0.01);
+        expect(steady).toBeGreaterThan(busy + 0.01);
+    });
+
+    it('but not without swing', () =>
+    {
+        expect(at('C2D2E1FGA', 2, 200, swings[0])).toEqual([0, 0.5, 1, 1.25, 1.5, 1.75]);
+    });
+
+    it('and chords go with the notes', () =>
+    {
+        const painter = new PainterNote(patternOf('"C" C2 "F" D2 E2 F2'));
+        painter.beatAt(3);
+        const notes = painter.notesBetween(-Infinity, 1.99, hard, 3);
+        const chords = painter.chordsBetween(-Infinity, 1.99, hard, 0, 3);
+        expect(chords[1].time).toBeCloseTo(notes[1].time);
+        expect(chords[1].time).toBeLessThan(0.62);
+    });
+
+    it('gives every note once while the speed changes', () =>
+    {
+        const painter = new PainterNote(patternOf('C2D2 E1FGA B2c2 (3d2c2B2 A4'));
+        const found = [];
+        let last = -Infinity;
+        let frame = 0;
+        for (let time = painter.startAt(140); time < 80; time += 0.02)
+        {
+            const beatsPerSecond = 2.3 + 1.7 * Math.sin(++frame / 3);
+            painter.positionAt(time);
+            found.push(...painter.notesBetween(last, time + 0.2, hard, beatsPerSecond));
+            last = time + 0.2;
+        }
+        // 12 notes every 5 crotchets
+        expect(found.filter(n => n.time < 79.9).length).toBe(192);
+        found.slice(1).forEach((n, i) => expect(n.time).toBeGreaterThan(found[i].time));
+    });
+});

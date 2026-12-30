@@ -222,13 +222,13 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
             }
             if (playNotes)
             {
-                painter.notesBetween(this.lastSound, until, swing)
+                painter.notesBetween(this.lastSound, until, swing, beatsPerSecond)
                     .forEach(note => sound.note(secondsAt(note.time), note.duration / beatsPerSecond, note.tone + transpose, note.loudness,
                         note.legato, 'notes', voice));
             }
             if (playChords)
             {
-                painter.chordsBetween(this.lastSound, until, swing, transpose).forEach(({ time, duration, tones }) => tones.forEach((tone, i) =>
+                painter.chordsBetween(this.lastSound, until, swing, transpose, beatsPerSecond).forEach(({ time, duration, tones }) => tones.forEach((tone, i) =>
                     sound.note(secondsAt(time), duration / beatsPerSecond, tone, i === 0 ? bassLoudness : chordLoudness, false, 'chords', chordVoice)));
             }
             this.lastSound = Math.max(this.lastSound, until);
