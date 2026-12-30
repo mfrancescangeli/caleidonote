@@ -1,5 +1,5 @@
 import Sound from './Sound';
-import { voices } from './voices';
+import { chordVoices, voices } from './voices';
 
 // A sound card whose time is set by the test
 let sound;
@@ -27,7 +27,7 @@ class FakeContext
     createOscillator()
     {
         const oscillator = {
-            frequency: {}, connect() {}, stop(time) { this.end = time; },
+            frequency: {}, detune: {}, connect() {}, stop(time) { this.end = time; },
             start: time => { oscillator.at = time; this.starts.push(time); }
         };
         this.oscillators.push(oscillator);
@@ -146,7 +146,7 @@ it('can stop the notes and go on with the chords', () =>
 it('plays every voice at the right pitch', () =>
 {
     sound.currentTime = 1;
-    voices.forEach(voice =>
+    [...voices, ...chordVoices].forEach(voice =>
     {
         sound.oscillators = [];
         player.note(10.1, 1, 9, 1, false, 'notes', voice);
@@ -154,4 +154,33 @@ it('plays every voice at the right pitch', () =>
         sound.oscillators.forEach((o, i) => expect(o.frequency.value / voice.waves[i].times).toBeCloseTo(440, 0));
         expect(voice.waves.some(wave => wave.times === 1)).toBe(true);
     });
+});
+
+it('gives sounds earlier if they take time to be heard', () =>
+{
+    sound.currentTime = 1;
+    sound.outputLatency = 0.23;
+    sound.baseLatency = 0.01;
+    expect(player.latency()).toBeCloseTo(0.24);
+    player.click(10.5, false);
+    expect(sound.starts[0]).toBeCloseTo(1.26);
+});
+
+it('leaves out what would be heard late', () =>
+{
+    sound.currentTime = 1;
+    sound.outputLatency = 0.24;
+    player.click(10.1, false);
+    expect(sound.starts).toEqual([]);
+    player.click(10.23, false);
+    expect(sound.starts).toEqual([1]);
+});
+
+it('follows a change of device', () =>
+{
+    sound.currentTime = 1;
+    player.click(10.5, false);
+    sound.outputLatency = 0.24;
+    player.click(10.5, false);
+    expect(sound.starts.map(t => Math.round(t * 100))).toEqual([150, 126]);
 });

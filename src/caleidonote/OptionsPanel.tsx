@@ -3,11 +3,12 @@ import { Button } from '@material-ui/core';
 import SimpleSlider from './SimpleSlider';
 import { swings } from './jazz';
 import { Channel, Volumes } from './Sound';
-import { instruments, voices } from './voices';
+import { chordVoices, instruments, voices } from './voices';
 
 export type Options = {
     instrument: number,     // which one of instruments
     voice: number,          // which one of voices
+    chordVoice: number,     // which one of chordVoices
     swing: number,          // which one of swings
     backbeats: boolean,     // the metronome is only on 2 and 4
     volumes: Volumes,
@@ -40,7 +41,7 @@ const Choice: React.FunctionComponent<{
 // What is set once in a while. What is needed while playing stays in the bar above
 const OptionsPanel: React.FunctionComponent<Props> = ({ options, isOn, onChange }) =>
 {
-    const { instrument, voice, swing, backbeats, volumes, zoom } = options;
+    const { instrument, voice, chordVoice, swing, backbeats, volumes, zoom } = options;
     const needs = (isReady: boolean, what: string) => isReady ? null : `Turn on ${what} to use it`;
     const volume = (channel: Channel, name: string) =>
         <SimpleSlider name={name} min={0} max={100} step={1} value={volumes[channel]} disabled={!isOn[channel]}
@@ -56,6 +57,8 @@ const OptionsPanel: React.FunctionComponent<Props> = ({ options, isOn, onChange 
                     onChange={value => onChange({ instrument: value })}/>
                 <Choice name="Notes" names={voices.map(({ name }) => name)} value={voice}
                     about={voices[voice].about} hint={needs(isOn.notes, 'Notes')} onChange={value => onChange({ voice: value })}/>
+                <Choice name="Chords" names={chordVoices.map(({ name }) => name)} value={chordVoice}
+                    about={chordVoices[chordVoice].about} hint={needs(isOn.chords, 'Chords')} onChange={value => onChange({ chordVoice: value })}/>
                 <Choice name="Swing" names={swings.map(({ name }) => name)} value={swing}
                     about={swings[swing].about} hint={needs(isOn.notes, 'Notes')} onChange={value => onChange({ swing: value })}/>
                 <Choice name="Clicks" names={['Every beat', '2 and 4']} value={backbeats ? 1 : 0}

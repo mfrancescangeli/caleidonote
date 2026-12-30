@@ -114,6 +114,13 @@ describe('the notes that are heard', () =>
     });
 });
 
+it('knows beats that are further than what moves the score', () =>
+{
+    const painter = new PainterNote(generator('C4 D4 E4 F4 |'));
+    painter.positionAt(0);
+    expect(painter.beatsBetween(-Infinity, 40).length).toBe(41);
+});
+
 describe('2 and 4', () =>
 {
     const backbeats = (g, until) =>

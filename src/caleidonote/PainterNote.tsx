@@ -124,6 +124,8 @@ class PainterNote implements Painter
 
     beatsBetween = (after: number, until: number) =>
     {
+        // it can be further than what has been needed to move the score
+        this.beatAt(until);
         return this.timeline.between(after, until);
     }
 

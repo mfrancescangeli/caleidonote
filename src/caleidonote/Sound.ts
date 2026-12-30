@@ -1,8 +1,11 @@
 import { Voice, voices } from './voices';
 
-// The sound stopped for a while, for example: start again from the new time
-const farOff = 0.1;
+// The sound stopped for a while, or goes to another device: start again from the new time
+const farOff = 0.05;
 const correction = 0.05;
+// Later than this it is better not to hear it
+const tooLate = 0.03;
+const longestLatency = 1;
 
 const middleC = 261.63;
 // All in seconds
@@ -53,13 +56,23 @@ export class Sound
         }
     }
 
-    // The time of the sound card goes forward by small steps, so a single reading would make clicks uneven
-    private toSoundTime = (seconds: number, context: AudioContext): number =>
+    // How long it takes for a sound to be heard after its time, in seconds. With Bluetooth it can be a quarter of
+    // a second, so what has to be heard at some time must be given earlier than that. 0 if the browser does not know
+    latency = (): number =>
     {
-        const reading = context.currentTime - window.performance.now()/1000;
+        const { outputLatency = 0, baseLatency = 0 } = (this.context || {}) as { outputLatency?: number, baseLatency?: number };
+        return Math.min(longestLatency, outputLatency + baseLatency);
+    }
+
+    // When to start a sound that has to be heard at this time of the page. null if it is too late for it.
+    // The time of the sound card goes forward by small steps, so a single reading would make clicks uneven
+    private startFor = (seconds: number, context: AudioContext): number | null =>
+    {
+        const reading = context.currentTime - window.performance.now()/1000 - this.latency();
         const isFar = this.offset === null || Math.abs(reading - this.offset) > farOff;
         this.offset = isFar ? reading : this.offset as number + (reading - (this.offset as number)) * correction;
-        return seconds + this.offset;
+        const start = seconds + this.offset;
+        return start < context.currentTime - tooLate ? null : Math.max(context.currentTime, start);
     }
 
     // null if nothing can be heard on time yet.
@@ -107,7 +120,8 @@ export class Sound
         });
     }
 
-    // at: in the time of the page, in seconds, and a little ahead. It is the sound card that waits for it
+    // at: when it has to be heard, in the time of the page, in seconds. It has to be given earlier than that by more
+    // than latency(), and it is the sound card that waits
     click = (at: number, accent: boolean): void =>
     {
         const ready = this.ready('metronome');
@@ -116,7 +130,11 @@ export class Sound
             return;
         }
         const { context, output } = ready;
-        const start = Math.max(context.currentTime, this.toSoundTime(at, context));
+        const start = this.startFor(at, context);
+        if (start === null)
+        {
+            return;
+        }
         const end = start + 0.05;
         const oscillator = context.createOscillator();
         const volume = context.createGain();
@@ -139,27 +157,35 @@ export class Sound
             return;
         }
         const { context, output } = ready;
-        const start = Math.max(context.currentTime, this.toSoundTime(at, context));
+        const start = this.startFor(at, context);
+        if (start === null)
+        {
+            return;
+        }
         const end = start + (legato ? seconds : Math.max(seconds - gap, seconds / 2));
-        const { waves, attack, release, filter } = voice;
+        const { waves, attack, release, filter, steady } = voice;
         const frequency = middleC * Math.pow(2, tone / 12);
         let destination: AudioNode = output;
         if (filter)
         {
             const lowpass = context.createBiquadFilter();
             lowpass.type = 'lowpass';
-            lowpass.frequency.value = Math.min(12000, frequency * filter * loudness);
+            lowpass.frequency.value = Math.min(12000, frequency * filter * (steady ? 1 : loudness));
             lowpass.connect(output);
             destination = lowpass;
         }
-        waves.forEach(({ type, times, level, fade }, i) =>
+        waves.forEach(({ type, times, level, fade, detune }, i) =>
         {
             const oscillator = context.createOscillator();
             const volume = context.createGain();
             oscillator.type = type;
             oscillator.frequency.value = frequency * times;
+            if (detune)
+            {
+                oscillator.detune.value = detune;
+            }
             volume.gain.setValueAtTime(0, start);
-            volume.gain.linearRampToValueAtTime(level * (i === 0 ? loudness : loudness * loudness), start + attack);
+            volume.gain.linearRampToValueAtTime(level * (steady || i === 0 ? loudness : loudness * loudness), start + attack);
             if (fade)
             {
                 volume.gain.setTargetAtTime(0, start + attack, fade);

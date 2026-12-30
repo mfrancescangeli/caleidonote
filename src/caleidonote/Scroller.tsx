@@ -17,7 +17,8 @@ type ScrollerProps =
     playNotes: boolean,
     playChords: boolean,
     swing: Swing,
-    voice: Voice,           // of the notes; chords are always the same
+    voice: Voice,           // of the notes
+    chordVoice: Voice,
     transpose: number,      // semitones from what is written to what is heard
     playing: boolean,
     painter: Painter
@@ -43,7 +44,7 @@ const playX = 140;
 // or further left, if the screen is too narrow
 const furthestPlay = 0.6;
 
-// How long before its time a sound is given to the sound card, in seconds
+// How long before its time a sound is given to the sound card, in seconds, besides the time it takes to be heard
 const soundAhead = 0.1;
 
 // Chords stay behind the notes. 1 is the loudness of a note
@@ -114,6 +115,10 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
         {
             this.silence();
         }
+        if (!prevProps.playing && this.props.playing)
+        {
+            this.wait = this.props.sound.latency();
+        }
         // the others go on
         const { sound, metronome, playNotes, playChords } = this.props;
         if (prevProps.metronome && !metronome)
@@ -135,6 +140,8 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
     private time : number | null = null;
     // sounds have been given up to here
     private lastSound = -Infinity;
+    // in seconds: when the music goes on, the score waits for the first sounds to be heard
+    private wait = 0;
     private animation = 0;
 
     private leftMargin: number = 10;
@@ -179,7 +186,7 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
     // now, elapsed: in seconds
     private advance = (now: number, elapsed: number) : number =>
     {
-        const { painter, playing, bpm, sound, metronome, backbeats, playNotes, playChords, swing, voice, transpose, zoom } = this.props;
+        const { painter, playing, bpm, sound, metronome, backbeats, playNotes, playChords, swing, voice, chordVoice, transpose, zoom } = this.props;
         const beatsPerSecond = bpm / 60;
         if (this.time === null)
         {
@@ -189,18 +196,21 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
         {
             return this.scrollX;
         }
-        const time = this.time + (playing ? Math.min(elapsed, longestFrame) * beatsPerSecond : 0);
+        const passed = playing ? Math.min(elapsed, longestFrame) : 0;
+        const wait = Math.max(0, this.wait - passed);
+        const time = this.time + Math.max(0, passed - this.wait) * beatsPerSecond;
         const x = painter.positionAt(time);
         if (x === null)
         {
             return this.scrollX;
         }
         this.time = time;
+        this.wait = wait;
 
         if (playing)
         {
-            const until = time + soundAhead * beatsPerSecond;
-            const secondsAt = (beats: number) => now + (beats - time) / beatsPerSecond;
+            const until = time + Math.max(0, soundAhead + sound.latency() - wait) * beatsPerSecond;
+            const secondsAt = (beats: number) => now + wait + (beats - time) / beatsPerSecond;
             if (metronome)
             {
                 painter.beatsBetween(this.lastSound, until)
@@ -216,7 +226,7 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
             if (playChords)
             {
                 painter.chordsBetween(this.lastSound, until, swing, transpose).forEach(({ time, duration, tones }) => tones.forEach((tone, i) =>
-                    sound.note(secondsAt(time), duration / beatsPerSecond, tone, i === 0 ? bassLoudness : chordLoudness, false, 'chords')));
+                    sound.note(secondsAt(time), duration / beatsPerSecond, tone, i === 0 ? bassLoudness : chordLoudness, false, 'chords', chordVoice)));
             }
             this.lastSound = Math.max(this.lastSound, until);
         }

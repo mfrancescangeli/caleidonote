@@ -12,7 +12,7 @@ import CodeEditor from './CodeEditor';
 import ExercisePanel from './ExercisePanel';
 import Sound, { normalVolumes } from './Sound';
 import { swings } from './jazz';
-import { instruments, voices } from './voices';
+import { chordVoices, instruments, voices } from './voices';
 import OptionsPanel, { Options } from './OptionsPanel';
 import { Exercise, exerciseScript, readExercise, writeExercise } from './exercise';
 import { theme } from './theme';
@@ -61,7 +61,7 @@ class App extends React.Component<{},AppState>
             playNotes: false,
             playChords: false,
             showOptions: false,
-            options: { instrument: 0, voice: 0, swing: 0, backbeats: false, volumes: normalVolumes, zoom: 1 },
+            options: { instrument: 0, voice: 0, chordVoice: 0, swing: 0, backbeats: false, volumes: normalVolumes, zoom: 1 },
             playing: true,
             painter: null,
             showSyntax: false,
@@ -301,7 +301,8 @@ class App extends React.Component<{},AppState>
                 {painter && <Scroller zoom={options.zoom} bpm={this.state.bpm} playing={this.state.playing} painter={painter}
                     sound={this.sound} metronome={metronome} backbeats={options.backbeats}
                     playNotes={playNotes} playChords={playChords} swing={swings[options.swing]}
-                    voice={voices[options.voice]} transpose={instruments[options.instrument].semitones}/>}
+                    voice={voices[options.voice]} chordVoice={chordVoices[options.chordVoice]}
+                    transpose={instruments[options.instrument].semitones}/>}
                 <div className="editorBar">
                     {modeButton('Pattern', 'pattern', this.showPattern)}
                     {modeButton('Script', 'script', this.showScript)}

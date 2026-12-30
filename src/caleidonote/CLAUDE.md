@@ -36,7 +36,8 @@ fetches one more Symbol. Generators are lazy `function*`s, so infinite loops are
 Time is in crotchets. PatternGenerator also gives the x of each beat (`takeBeats`), and `Timeline` turns the
 time into a position: every beat gets to the play mark exactly on time, and the speed changes smoothly in between,
 since notes are not spaced in proportion to their length. Scroller moves the time on by the BPM, and gives the
-clicks, notes (`takeNotes`) and chords (`takeChords`) to `Sound` a little ahead.
+clicks, notes (`takeNotes`) and chords (`takeChords`) to `Sound` ahead, by more
+than the time that the device takes to make them heard (`latency`).
 
 ## Files
 

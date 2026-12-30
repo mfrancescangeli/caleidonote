@@ -22,7 +22,6 @@ interface Painter {
     // the time to start from for the music to be at x, or null if it is not ready yet
     startAt(x: number): number | null;
 
-    // only the ones already known: at least up to the next beat after the last positionAt
     beatsBetween(after: number, until: number): Beat[];
 
     // the notes that are heard from this time, with all of their length. With swing they can be later than
