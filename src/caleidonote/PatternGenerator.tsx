@@ -2,7 +2,8 @@ import { Clef, treble } from './clefs';
 import { Generator } from './Generator';
 import { NoteCreator } from './NoteCreator';
 import Beam from './PaintElements/Beam';
-import Chord from './PaintElements/Chord';
+import Chord, { chordName } from './PaintElements/Chord';
+import { nameOfDegree } from './noteNames';
 import Note from './PaintElements/Note';
 import Rest from './PaintElements/Rest';
 import Symbol from './PaintElements/Symbol';
@@ -127,17 +128,19 @@ export class PatternGenerator implements Generator
         return chords;
     }
 
-    private addSoundingNote = (item: NoteItem, time: number): void =>
+    private addSoundingNote = (item: NoteItem, time: number, symbol: Note): void =>
     {
         const length = duration(item.denominator, item.dots, item.tuplet);
         if (this.lastNote && this.lastNote.open)
         {
             this.lastNote.duration += length;
             this.lastNote.open = item.tied;
+            this.lastNote.symbols.push(symbol);
         }
         else
         {
-            this.lastNote = { time, duration: length, tone: toTone(item) + 12 * this.clef.octaves, open: item.tied };
+            this.lastNote = { time, duration: length, tone: toTone(item) + 12 * this.clef.octaves, open: item.tied,
+                name: nameOfDegree(item.degree, item.alt), symbols: [symbol] };
             this.notes.push(this.lastNote);
         }
     }
@@ -303,7 +306,7 @@ export class PatternGenerator implements Generator
                 this.nextChordX = chord.centerX + Math.max(minChordDistance, chord.bb.w + chordGap);
                 symbols.push(chord);
                 chords.push(chord);
-                this.chords.push({ time, root: toTone(item), type: item.type });
+                this.chords.push({ time, root: toTone(item), type: item.type, name: chordName(item.degree, item.alt, item.type) });
                 return;
             }
 
@@ -375,7 +378,7 @@ export class PatternGenerator implements Generator
             previous = note;
             this.tieFrom = item.tied ? note : null;
             addToTuplet(note, item.tuplet);
-            this.addSoundingNote(item, time);
+            this.addSoundingNote(item, time, note);
             addOnset(note, item);
         });
         closeBeam();

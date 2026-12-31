@@ -1,5 +1,5 @@
 import * as React from 'react';
-import Scroller from './Scroller'
+import Scroller, { RoundStatus } from './Scroller'
 import PainterNote from './PainterNote'
 import SimpleSlider from './SimpleSlider'
 import { Button, Checkbox, FormControlLabel, MuiThemeProvider } from '@material-ui/core'
@@ -13,6 +13,8 @@ import ExercisePanel from './ExercisePanel';
 import Sound, { normalVolumes } from './Sound';
 import { swings } from './jazz';
 import { chordVoices, instruments, voices } from './voices';
+import HearingPanel from './HearingPanel';
+import Judge from './Judge';
 import OptionsPanel, { Options } from './OptionsPanel';
 import { Exercise, exerciseScript, readExercise, writeExercise } from './exercise';
 import { theme } from './theme';
@@ -22,7 +24,7 @@ import { cheatsheet, scriptCheatsheet } from './syntaxExamples';
 import ScriptRunner, { ScriptError } from './script/ScriptRunner';
 import { parsePattern } from './pattern/parsePattern';
 import { ParseError, Pattern } from './pattern/types';
-import { Clef, treble } from './clefs';
+import { bass, Clef, treble } from './clefs';
 
 type Mode = 'pattern' | 'script' | 'exercise';
 
@@ -41,7 +43,9 @@ type AppState = {
     exercise: Exercise,
     scriptError: ScriptError | null,    // of an exercise too, since it plays as a script
     showSyntax: boolean,
-    painter: PainterNote | null
+    painter: PainterNote | null,
+    bars: number | null,        // of the round that is playing or has just finished
+    roundStatus: RoundStatus | null
 }
 
 
@@ -54,6 +58,7 @@ class App extends React.Component<{},AppState>
     private pattern: Pattern | null = null;
     private code = '';
     private sound = new Sound();
+    private judge = new Judge();
 
     constructor(props: any)
     {
@@ -65,9 +70,11 @@ class App extends React.Component<{},AppState>
             playNotes: false,
             playChords: false,
             showOptions: false,
-            options: { instrument: 0, voice: 0, chordVoice: 0, swing: 0, backbeats: false, volumes: normalVolumes, zoom: 1 },
+            options: { instrument: 0, voice: 0, chordVoice: 0, swing: 0, backbeats: false, volumes: normalVolumes, hideNotes: false, microphone: false, zoom: 1 },
             playing: true,
             painter: null,
+            bars: null,
+            roundStatus: null,
             showSyntax: false,
             mode: 'pattern',
             exercise: readExercise(exerciseExamples[0].text),
@@ -79,8 +86,9 @@ class App extends React.Component<{},AppState>
 
     private clef = (): Clef => instruments[this.state.options.instrument].clef;
 
-    // While the text has a mistake the last good pattern keeps playing
-    private readPattern(patternText: string, clef = this.clef()): Pick<AppState, 'patternText' | 'patternError'> & { painter?: PainterNote }
+    // While the text has a mistake the last good pattern keeps playing. Another one ends the round
+    private readPattern(patternText: string, clef = this.clef()):
+        Pick<AppState, 'patternText' | 'patternError'> & { painter?: PainterNote, bars?: null, roundStatus?: null }
     {
         const result = parsePattern(patternText);
         if (result.ok)
@@ -88,7 +96,8 @@ class App extends React.Component<{},AppState>
             this.pattern = result.pattern;
         }
         return result.ok
-            ? { patternText, patternError: null, painter: new PainterNote(new PatternGenerator(result.pattern, undefined, clef)) }
+            ? { patternText, patternError: null, painter: new PainterNote(new PatternGenerator(result.pattern, undefined, clef)),
+                bars: null, roundStatus: null }
             : { patternText, patternError: result.error };
     }
 
@@ -108,13 +117,15 @@ class App extends React.Component<{},AppState>
 
     // What was playing goes on until the script has some music. Unlike patterns, scripts do not run
     // while they are being typed: they start again from something new every time
-    private run = (code: string) =>
+    // bars: to play a round of it
+    private run = (code: string, bars: number | null = null) =>
     {
         this.stopScript();
         this.code = code;
         this.setState({ scriptError: null });
         const runner: ScriptRunner = new ScriptRunner(code,
-            () => this.setState({ painter: new PainterNote(new PatternGenerator(runner.next, undefined, this.clef())) }),
+            () => this.setState({ painter: new PainterNote(new PatternGenerator(runner.next, undefined, this.clef())),
+                bars, roundStatus: null, ...(bars === null ? {} : { playing: true }) } as AppState),
             scriptError => this.setState({ scriptError }));
         this.runner = runner;
     }
@@ -188,6 +199,13 @@ class App extends React.Component<{},AppState>
 
     private onTogglePlay = () =>
     {
+        const { bars, roundStatus } = this.state;
+        if (bars !== null && roundStatus && roundStatus.isOver)
+        {
+            // it goes on from there, without an end
+            this.setState({ bars: null, roundStatus: null, playing: true });
+            return;
+        }
         this.setState({playing:!this.state.playing});
     }
 
@@ -206,6 +224,11 @@ class App extends React.Component<{},AppState>
     };
 
     private onOptionsChange = (change: Partial<Options>) => {
+        // a round is only for being judged
+        if (change.microphone === false && this.state.bars !== null)
+        {
+            this.stopRound();
+        }
         if (change.volumes)
         {
             this.sound.setVolumes(change.volumes);
@@ -221,15 +244,30 @@ class App extends React.Component<{},AppState>
     };
 
     // In another clef. It starts from the beginning, but with the same music as before if there is a mistake in the text
-    private writeAgain = () => {
+    private writeAgain = (bars: number | null = null) => {
         if (this.state.mode !== 'pattern')
         {
-            this.run(this.code);
+            this.run(this.code, bars);
         }
         else if (this.pattern)
         {
-            this.setState({ painter: new PainterNote(new PatternGenerator(this.pattern, undefined, this.clef())) });
+            this.setState({ painter: new PainterNote(new PatternGenerator(this.pattern, undefined, this.clef())),
+                bars, roundStatus: null, ...(bars === null ? {} : { playing: true }) } as AppState);
         }
+    }
+
+    // From the beginning of the music, after a count-in
+    private startRound = (bars: number) => {
+        this.sound.start();
+        this.writeAgain(bars);
+    }
+
+    private stopRound = () => {
+        this.setState({ bars: null, roundStatus: null, playing: false });
+    }
+
+    private onRound = (roundStatus: RoundStatus) => {
+        this.setState({ roundStatus, ...(roundStatus.isOver ? { playing: false } : {}) } as AppState);
     }
 
     private setPattern = (text: string) => {
@@ -327,12 +365,16 @@ class App extends React.Component<{},AppState>
                     </Button>
                 </div>
                 {showOptions && <OptionsPanel options={options} isOn={{ metronome, notes: playNotes, chords: playChords }} onChange={this.onOptionsChange}/>}
+                {options.microphone && <HearingPanel judge={this.judge} piece={mode === 'exercise' ? writeExercise(exercise) : text} bars={this.state.bars} round={this.state.roundStatus} bpm={this.state.bpm}
+                    onStartRound={this.startRound} onStopRound={this.stopRound} transpose={instruments[options.instrument].semitones}
+                    isBass={instruments[options.instrument].clef === bass} hearsApp={this.state.playing && (playNotes || playChords)}/>}
                 {/* below the options: its height follows the zoom, and would move them during a drag */}
                 {painter && <Scroller zoom={options.zoom} bpm={this.state.bpm} playing={this.state.playing} painter={painter}
                     sound={this.sound} metronome={metronome} backbeats={options.backbeats}
                     playNotes={playNotes} playChords={playChords} swing={swings[options.swing]}
                     voice={voices[options.voice]} chordVoice={chordVoices[options.chordVoice]}
-                    transpose={instruments[options.instrument].semitones}/>}
+                    bars={this.state.bars} onRound={this.onRound}
+                    judge={options.microphone ? this.judge : null} hideNotes={options.hideNotes} transpose={instruments[options.instrument].semitones}/>}
                 <div className="editorBar">
                     {modeButton('Pattern', 'pattern', this.showPattern)}
                     {modeButton('Script', 'script', this.showScript)}

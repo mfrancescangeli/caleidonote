@@ -2,13 +2,16 @@ import { Beat } from './Timeline'
 import { PlayedNote, Swing } from './jazz'
 import { PlayedChord } from './voicing'
 import { Clef } from './clefs'
+import { Round, SoundingNote } from './Timeline'
+import Note, { Mark } from './PaintElements/Note'
 
 
 interface Painter {
     clef: Clef;
 
+    // notes, and what belongs to them, go in a drawing of their own, so that they can be hidden.
     //paint new elements and return the rightmost coordinate (in canvas X), or null if there is nothing to paint yet
-    paint(context: CanvasRenderingContext2D): number | null;
+    paint(context: CanvasRenderingContext2D, notesContext: CanvasRenderingContext2D): number | null;
 
     //this notifies that the canvas is going out of sight (in canvas X)
     unpaint(upToX: number): void;
@@ -25,6 +28,12 @@ interface Painter {
     // the time to start from for the music to be at x, or null if it is not ready yet
     startAt(x: number): number | null;
 
+    // the first bars of the music, or null if they are not ready yet. Only before the music starts
+    round(bars: number): Round | null;
+
+    // where the first beat from this time is, or null if it is not ready yet
+    xFrom(time: number): number | null;
+
     beatsBetween(after: number, until: number): Beat[];
 
     // the notes that are heard from this time, with all of their length. With swing they can be later than
@@ -35,6 +44,13 @@ interface Painter {
     // the same for chords. They last until the next one, and are played again in every bar
     // semitones: moves them, but keeps them low
     chordsBetween(after: number, until: number, swing: Swing, semitones?: number, beatsPerSecond?: number): PlayedChord[];
+
+    // the notes to be played, when they should be with swing, and the chord they are on
+    expectedBetween(after: number, until: number, swing: Swing, beatsPerSecond: number): (SoundingNote & { chord: string })[];
+
+    // shows how a note was played, the next time that marks are painted
+    mark(notes: Note[], mark: Mark): void;
+    paintMarks(notesContext: CanvasRenderingContext2D): void;
 
     // paint background
     paintBackground(context: CanvasRenderingContext2D): void;

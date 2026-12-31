@@ -1,6 +1,10 @@
 import Painter from './Painter'
 import Symbol from './PaintElements/Symbol';
 import Signature from './PaintElements/Signature';
+import TimeSignature from './PaintElements/TimeSignature';
+import Bar from './PaintElements/Bar';
+import Chord from './PaintElements/Chord';
+import Note, { Mark } from './PaintElements/Note';
 import Queue from './Queue';
 import Generator from './Generator';
 import Fetcher from './Fetcher';
@@ -12,12 +16,15 @@ import { PlayedChord, SoundingChord, voicing } from './voicing';
 // In crotchets. Notes can be tied without an end, but it is not worth looking further than this
 const longestNote = 32;
 // How long notes are kept after they start: if the music stops, the last ones can be asked for again
-// They also tell how busy a phrase is
-const kept = 4;
+// They also tell how busy a phrase is, and notes are compared with what is played later than they are given to the sound
+const kept = 5;
 // The most that swing can move a note, and more
 const latest = 0.5;
 const longestChord = 8;
 const tolerance = 0.001;
+
+// What stays when the notes are hidden
+const isFrame = (s: Symbol) => s instanceof Chord || s instanceof Bar || s instanceof Signature || s instanceof TimeSignature;
 
 class PainterNote implements Painter
 {
@@ -39,6 +46,7 @@ class PainterNote implements Painter
     // where the second note of a pair falls, for the crotchets that are playing
     private ratios: { start: number, ratio: number }[] = [];
     private swing: Swing | null = null;
+    private newMarks: Note[] = [];
 
     constructor(generator: Generator)
     {
@@ -49,7 +57,7 @@ class PainterNote implements Painter
 
     //paint new elements and return how far the score is complete (in canvas X). That is where the
     //last element starts, not where it ends: a beam ends further than the notes still to come
-    paint = (context: CanvasRenderingContext2D) : number | null =>
+    paint = (context: CanvasRenderingContext2D, notesContext: CanvasRenderingContext2D) : number | null =>
     {
         if ( this.lastElementDrawn === this.elementList.end) 
         {
@@ -60,7 +68,7 @@ class PainterNote implements Painter
         }
         this.elementList.forRange(this.lastElementDrawn, this.elementList.end, (s: Symbol)=>
         {   
-            s.draw(context);
+            s.draw(isFrame(s) ? context : notesContext);
         });
         this.lastElementDrawn = this.elementList.end;
         return this.rightmost;
@@ -129,6 +137,16 @@ class PainterNote implements Painter
         return this.withBeats(() => this.timeline.startAt(x));
     }
 
+    round = (bars: number) =>
+    {
+        return this.withBeats(() => this.timeline.round(bars));
+    }
+
+    xFrom = (time: number) : number | null =>
+    {
+        return this.withBeats(() => this.timeline.xFrom(time));
+    }
+
     beatsBetween = (after: number, until: number) =>
     {
         // it can be further than what has been needed to move the score
@@ -170,9 +188,9 @@ class PainterNote implements Painter
         this.swing = swing;
     }
 
-    notesBetween = (after: number, until: number, swing: Swing, beatsPerSecond = 0) =>
+    // The ones that start there, or a little before: swing can move them. With all of their length
+    private writtenBetween = (after: number, until: number) =>
     {
-        this.forgetSwing(after, swing);
         while (this.notes.length > 0 && this.notes[0].time < after - kept)
         {
             this.notes.shift();
@@ -187,8 +205,41 @@ class PainterNote implements Painter
         });
         // to know which notes are in the beats where they start and end
         found.forEach(note => { this.beatAt(note.time); this.beatAt(note.time + note.duration); });
-        return found.map(note => playJazz(note, this.notes, swing, time => this.swingAt(time, until, swing, beatsPerSecond)))
+        return found;
+    }
+
+    notesBetween = (after: number, until: number, swing: Swing, beatsPerSecond = 0) =>
+    {
+        this.forgetSwing(after, swing);
+        return this.writtenBetween(after, until).map(note => playJazz(note, this.notes, swing, time => this.swingAt(time, until, swing, beatsPerSecond)))
             .filter(({ time }) => time > after && time <= until);
+    }
+
+    expectedBetween = (after: number, until: number, swing: Swing, beatsPerSecond: number) =>
+    {
+        this.forgetSwing(after, swing);
+        return this.writtenBetween(after, until).map(note =>
+        {
+            const chord = this.chords.filter(({ time }) => time < note.time + tolerance).pop();
+            return { ...note, time: this.swingAt(note.time, until, swing, beatsPerSecond).time, chord: (chord && chord.name) || '' };
+        }).filter(({ time }) => time > after && time <= until);
+    }
+
+    mark = (notes: Note[], mark: Mark) : void =>
+    {
+        notes.forEach(note => { note.mark = mark; });
+        this.newMarks.push(...notes);
+    }
+
+    // On top of the same notes in black
+    paintMarks = (notesContext: CanvasRenderingContext2D) : void =>
+    {
+        if (this.newMarks.length > 0)
+        {
+            // the ones out of sight are not moved with the others
+            this.elementList.forEach(s => this.newMarks.includes(s as Note) && s.draw(notesContext));
+            this.newMarks = [];
+        }
     }
 
     chordsBetween = (after: number, until: number, swing: Swing, semitones: number = 0, beatsPerSecond = 0): PlayedChord[] =>
@@ -196,7 +247,7 @@ class PainterNote implements Painter
         this.forgetSwing(after, swing);
         const from = after - latest;
         // the last one of them can still be heard
-        while (this.chords.length > 1 && this.chords[1].time <= from)
+        while (this.chords.length > 1 && this.chords[1].time <= after - kept)
         {
             this.chords.shift();
         }

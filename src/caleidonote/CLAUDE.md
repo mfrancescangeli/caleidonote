@@ -58,7 +58,7 @@ than the time that the device takes to make them heard (`latency`).
 | `NoteGroup.tsx` | Collects notes between start/end for beams, ties and tuplets |
 | `Fetcher.tsx` | Look-ahead buffer between generator and painter |
 | `Painter.tsx`, `PainterNote.tsx` | Painter interface and its implementation |
-| `Scroller.tsx` | Animation and canvas |
+| `Scroller.tsx` | Animation and canvas. Notes have a canvas of their own, on top of the one with staff, bars and chords, so they can be hidden |
 | `clefs.ts` | Treble and bass clef. In bass clef all of the music goes two octaves lower, both on the staff and in the sound |
 | `Clef.tsx` | The clef and current key signature, fixed on top of the sliding canvas. Scroller tells it every frame which signature is passing |
 | `spacing.ts` | Length of a note, and room given to it |
@@ -68,6 +68,8 @@ than the time that the device takes to make them heard (`latency`).
 | `voicing.ts` | The notes played for a chord name |
 | `OptionsPanel.tsx` | Options that are set once in a while. What is used while playing goes in the bar in `App.tsx` instead |
 | `Sound.ts` | The metronome and the notes, with Web Audio |
+| `pitch.ts`, `NoteTracker.ts`, `Microphone.ts`, `HearingPanel.tsx` | What the microphone hears: the pitch of a piece of sound, from there to notes, and the panel that shows them. One note at a time, nothing is sent or kept |
+| `Judge.ts` | Compares what is played with the score. Scroller gives it the notes just before their time, HearingPanel what is heard; it finds which one is which, and Scroller marks the notes. Any octave is right. In a round (`Timeline.round`, `Scroller.followRound`) there is a count-in, some bars, and a result |
 | `Queue.tsx` | Fixed-size ring buffer; does not check for overflow |
 | `pattern/` | Text notation for patterns: parser and note generator, no drawing. See `pattern/README.md` |
 | `PaintElements/glyphs.ts` | Outlines of the music symbols, from the font Bravura (OFL licence, in `public/`). `drawGlyph` in `DrawUtils.tsx` draws them |

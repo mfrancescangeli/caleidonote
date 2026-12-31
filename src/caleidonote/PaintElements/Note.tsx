@@ -22,8 +22,14 @@ const flags: { [power: number]: { up: GlyphName, upY: number, down: GlyphName, d
     [-6]: { up: 'flag64thUp', upY: 1.17, down: 'flag64thDown', downY: -1.24, stem: 1.5 },
 };
 
+// How it was played: another colour and, if there is one, some text under it
+export type Mark = { colour: string, text: string };
+
+const textSize = 15;
+
 class Note extends Symbol
 {
+    mark: Mark | null = null;
     pitch :number;
     alt :number;
     natural = false;
@@ -125,6 +131,14 @@ class Note extends Symbol
         const x = this.centerX;
         const y = this.centerY;
         ctx.save();
+        if (this.mark)
+        {
+            ctx.fillStyle = ctx.strokeStyle = this.mark.colour;
+            ctx.font = `600 ${textSize}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
+            ctx.textAlign = 'center';
+            // under the staff, and under the note or its stem if they are lower
+            ctx.fillText(this.mark.text, x, Math.max(2 * space, y + this.bb.bottom()) + space/2 + textSize);
+        }
 
         // ledger lines, below and above the staff
         ctx.lineWidth = ledgerWidth * space;

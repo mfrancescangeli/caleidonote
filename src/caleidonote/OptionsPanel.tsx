@@ -12,6 +12,8 @@ export type Options = {
     swing: number,          // which one of swings
     backbeats: boolean,     // the metronome is only on 2 and 4
     volumes: Volumes,
+    hideNotes: boolean,     // until they have been played
+    microphone: boolean,
     zoom: number
 };
 
@@ -41,7 +43,7 @@ const Choice: React.FunctionComponent<{
 // What is set once in a while. What is needed while playing stays in the bar above
 const OptionsPanel: React.FunctionComponent<Props> = ({ options, isOn, onChange }) =>
 {
-    const { instrument, voice, chordVoice, swing, backbeats, volumes, zoom } = options;
+    const { instrument, voice, chordVoice, swing, backbeats, volumes, zoom, hideNotes, microphone } = options;
     const needs = (isReady: boolean, what: string) => isReady ? null : `Turn on ${what} to use it`;
     const volume = (channel: Channel, name: string) =>
         <SimpleSlider name={name} min={0} max={100} step={1} value={volumes[channel]} disabled={!isOn[channel]}
@@ -64,6 +66,13 @@ const OptionsPanel: React.FunctionComponent<Props> = ({ options, isOn, onChange 
                 <Choice name="Clicks" names={['Every beat', '2 and 4']} value={backbeats ? 1 : 0}
                     about={backbeats ? 'like a hi-hat' : 'higher on the first one of a bar'}
                     hint={needs(isOn.metronome, 'Metronome')} onChange={value => onChange({ backbeats: value === 1 })}/>
+                <h4>Practice</h4>
+                <Choice name="Score" names={['Everything', 'Chords only']} value={hideNotes ? 1 : 0}
+                    about={hideNotes ? 'each note appears when it is time to play it' : 'all the notes, before you play them'}
+                    hint={null} onChange={value => onChange({ hideNotes: value === 1 })}/>
+                <Choice name="Microphone" names={['Off', 'On']} value={microphone ? 1 : 0}
+                    about={microphone ? 'what it hears stays on this device' : 'checks if you are playing what is written'}
+                    hint={null} onChange={value => onChange({ microphone: value === 1 })}/>
             </div>
             <div>
                 <h4>Volume</h4>

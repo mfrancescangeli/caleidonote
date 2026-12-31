@@ -235,3 +235,41 @@ describe('the position', () =>
         expect(painter.positionAt(2)).toBeCloseTo(notes[3].centerX);
     });
 });
+
+describe('a round', () =>
+{
+    const round = (text, bars) => new PainterNote(generator(text)).round(bars);
+
+    it('has a bar of count-in, and ends after its bars', () =>
+    {
+        expect(round('C4 D4 E4 F4 | G4 A4 B4 c4 |', 4)).toEqual({ bars: [0, 4, 8, 12, 16], beat: 1, count: 4 });
+        expect(round('C4 D4 E4 |', 2)).toEqual({ bars: [0, 3, 6], beat: 1, count: 3 });
+        // too short to get ready
+        expect(round('C4 D4 |', 2)).toEqual({ bars: [0, 2, 4], beat: 1, count: 4 });
+    });
+
+    it('is counted in 4 without bar lines', () =>
+    {
+        expect(round('C2D2E2', 2)).toEqual({ bars: [0, 4, 8], beat: 1, count: 4 });
+    });
+
+    it('can be long, and knows where it ends', () =>
+    {
+        const painter = new PainterNote(generator('CDEF GABc cBAG FEDC |'));
+        const { bars } = painter.round(32);
+        expect(bars.length).toBe(33);
+        expect(bars[32]).toBe(128);
+        expect(painter.xFrom(128)).toBeGreaterThan(painter.xFrom(127));
+        // it has not forgotten the beginning
+        expect(painter.positionAt(-4)).not.toBe(null);
+        expect(painter.positionAt(0)).toBeCloseTo(painter.xFrom(0));
+    });
+
+    it('is not ready if there is not enough music', () =>
+    {
+        const ready = repetitions("bar('x4 x4 x4 x4', 'C D E F')").slice(0, 3);
+        const painter = new PainterNote(new PatternGenerator(() => ready.shift()));
+        expect(painter.round(8)).toBe(null);
+        expect(painter.round(2).bars).toEqual([0, 4, 8]);
+    });
+});

@@ -1,8 +1,8 @@
 import { mod } from './PaintElements/Utils';
 import { ChordType } from './PaintElements/Chord';
 
-// A chord name as it is heard. time: in crotchets. root: semitones above middle C, in any octave
-export type SoundingChord = { time: number, root: number, type: ChordType };
+// A chord name as it is heard. time: in crotchets. root: semitones above middle C, in any octave. name: as written
+export type SoundingChord = { time: number, root: number, type: ChordType, name?: string };
 // tones: the bass is the first one
 export type PlayedChord = { time: number, duration: number, tones: number[] };
 

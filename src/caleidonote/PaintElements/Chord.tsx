@@ -2,6 +2,7 @@ import * as DrawUtils from './DrawUtils';
 import NotePaintContext from './NotePaintContext';
 import Symbol from './Symbol';
 import * as Utils from './Utils';
+import { flat, nameOfDegree } from '../noteNames';
 
 export enum ChordType
 {
@@ -54,6 +55,13 @@ const suffixes: { [type: number]: Suffix } =
     [ChordType._9]: { text: '9' },
     [ChordType._11]: { text: '11' },
 };
+
+// The same as text
+export function chordName(note: number, alt: number, type: ChordType): string
+{
+    const { sign = '', circle, text = '' } = suffixes[type];
+    return nameOfDegree(note, alt) + sign + (circle ? circle === 'whole' ? '\u00b0' : '\u00f8' : '') + text.replace('b', flat);
+}
 
 const fontFamily = '"Helvetica Neue", Helvetica, Arial, sans-serif';
 const size = 20;

@@ -5,6 +5,8 @@
     --quiet: #b3acba;
     --accent: #f0937a;
     --wrong: #ff8f8f;
+    --right: #6fd08c;
+    --missed: #f2b45c;
     --code: "Cascadia Code", "SF Mono", SFMono-Regular, "JetBrains Mono", Menlo, Consolas, "Roboto Mono",
         "DejaVu Sans Mono", monospace;
 }
@@ -134,6 +136,42 @@
 .scrollingDiv
 {
     position: relative;
+}
+
+/* the notes, on top of the staff */
+.notesWindow
+{
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    overflow: hidden;
+}
+
+/* over what is after the last bar of a round */
+.roundEnd
+{
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 10000px;
+    background-color: rgba(255, 255, 255, 0.8);
+}
+.countdown
+{
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-left: 30px;
+    box-sizing: border-box;
+    color: #d95432;
+    font-size: 110px;
+    font-weight: 600;
+    pointer-events: none;
 }
 
 /* where the left end of the notes is at each click of the metronome: a small triangle at the top and one at the bottom */
@@ -381,6 +419,130 @@
         margin-bottom: 8px;
     }
 }
+
+/* what the microphone hears */
+.hearing
+{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    min-height: 104px;
+    box-sizing: border-box;
+    margin-bottom: 12px;
+    color: var(--quiet);
+    font-size: 14px;
+}
+.heardNote
+{
+    flex: none;
+    width: 104px;
+    color: #f1ece2;
+    font-size: 48px;
+    line-height: 1.2;
+}
+.heardNote small
+{
+    margin-left: 2px;
+    color: var(--quiet);
+    font-size: 18px;
+}
+.heardNote.past
+{
+    opacity: 0.4;
+}
+.heardDetails
+{
+    flex: none;
+    width: 190px;
+    margin-right: 32px;
+}
+.tuning
+{
+    position: relative;
+    height: 12px;
+    margin-bottom: 4px;
+    background: linear-gradient(var(--line), var(--line)) center / 100% 2px no-repeat,
+        linear-gradient(var(--quiet), var(--quiet)) center / 2px 100% no-repeat;
+}
+.tuning i
+{
+    position: absolute;
+    top: 0;
+    width: 6px;
+    height: 12px;
+    margin-left: -3px;
+    border-radius: 3px;
+    background-color: var(--accent);
+}
+.level
+{
+    height: 4px;
+    margin-top: 6px;
+    overflow: hidden;
+    border-radius: 2px;
+    background-color: var(--line);
+}
+.level div
+{
+    height: 100%;
+    background-color: var(--quiet);
+    transform: scaleX(0);
+    transform-origin: left;
+}
+.heardNotes
+{
+    flex: 1 1 260px;
+    min-width: 0;
+}
+.heardNotes > span
+{
+    display: block;
+}
+.heardNotes > div
+{
+    display: flex;
+    flex-wrap: wrap;
+    min-height: 28px;
+    align-items: center;
+}
+.heardNotes .lastNotes b
+{
+    min-width: 28px;
+    color: #f1ece2;
+    font-size: 18px;
+}
+.heardNotes b
+{
+    font-weight: 600;
+}
+.heardNotes .share
+{
+    margin-right: 12px;
+    color: #f1ece2;
+    font-size: 22px;
+}
+.heardNotes .total
+{
+    margin-left: 12px;
+}
+.heardNotes .round
+{
+    margin-bottom: 4px;
+    color: #f1ece2;
+}
+.heardNotes .round button
+{
+    min-width: 0;
+    margin-right: 4px;
+    padding: 3px 9px;
+}
+.heardNotes .round > span
+{
+    margin-right: 10px;
+}
+.heardNotes .right { color: var(--right); }
+.heardNotes .wrong { color: var(--wrong); }
+.heardNotes .missed { color: var(--missed); }
 
 .token-comment { color: #968fa0; }
 .token-setting, .token-keyword { color: #c9a7f5; }
