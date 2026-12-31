@@ -14,7 +14,7 @@
 importScripts("https://storage.googleapis.com/workbox-cdn/releases/4.3.1/workbox-sw.js");
 
 importScripts(
-  "/caleidonote/precache-manifest.0a81113a7b4d947f6d1f73502e17b3e2.js"
+  "/caleidonote/precache-manifest.fa2ca9f43efc3f96b723174d0123f5dd.js"
 );
 
 self.addEventListener('message', (event) => {
