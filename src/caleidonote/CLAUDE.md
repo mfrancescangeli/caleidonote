@@ -68,7 +68,7 @@ than the time that the device takes to make them heard (`latency`).
 | `voicing.ts` | The notes played for a chord name |
 | `OptionsPanel.tsx` | Options that are set once in a while. What is used while playing goes in the bar in `App.tsx` instead |
 | `Sound.ts` | The metronome and the notes, with Web Audio |
-| `pitch.ts`, `NoteTracker.ts`, `Microphone.ts`, `HearingPanel.tsx` | What the microphone hears: the pitch of a piece of sound, from there to notes, and the panel that shows them. One note at a time, nothing is sent or kept |
+| `pitch.ts`, `NoteTracker.ts`, `Microphone.ts`, `HearingPanel.tsx` | What the microphone hears: the pitch of a piece of sound, from there to notes, and the panel that shows them. One note at a time, nothing is sent or kept. Breath and rumble are filtered out, and the limit for silence follows the noise of the room (`Room`). With the microphone on the metronome is `Sound.tick`, above what it listens to |
 | `Judge.ts` | Compares what is played with the score. Scroller gives it the notes just before their time, HearingPanel what is heard; it finds which one is which, and Scroller marks the notes. Any octave is right. In a round (`Timeline.round`, `Scroller.followRound`) there is a count-in, some bars, and a result |
 | `Queue.tsx` | Fixed-size ring buffer; does not check for overflow |
 | `pattern/` | Text notation for patterns: parser and note generator, no drawing. See `pattern/README.md` |

@@ -1,7 +1,7 @@
 import Note from './PaintElements/Note';
 import { mod } from './PaintElements/Utils';
 import { nameOf } from './noteNames';
-import { Reading, silence } from './NoteTracker';
+import { Reading } from './NoteTracker';
 
 // Times are in seconds, in the time of the page. Tones are as they sound, in semitones above middle C.
 // transpose: from what is written to what sounds. name, chord: as written. symbols: more than one if they are tied
@@ -149,7 +149,7 @@ export class Judge
     {
         const from = at + this.lag();
         const heard = this.sound.filter(({ time }) => time >= from && time < from + Math.min(length, 0.4));
-        const possible = heard.filter(one => one.loudness >= silence && (one.tone === null || isSameNote(Math.round(one.tone), tone)));
+        const possible = heard.filter(one => one.loudness > 0 && (one.tone === null || isSameNote(Math.round(one.tone), tone)));
         return possible.length > 0 && possible.length >= heard.length * 0.4;
     }
 

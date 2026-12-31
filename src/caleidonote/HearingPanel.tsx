@@ -15,8 +15,10 @@ const roundsKept = 6;
 // In cents: closer than this is in tune
 const inTune = 10;
 // The loudness that fills the bar, and the quietest that shows, in decibels
-const loudest = -10;
-const quietest = -60;
+const loudest = -15;
+const quietest = -65;
+// In readings, about a third of a second: every note is unclear when it starts
+const unclearFor = 20;
 
 type Props = {
     judge: Judge,
@@ -31,7 +33,8 @@ type Props = {
     hearsApp: boolean       // the app is making sounds too
 };
 // cents: from the current note. lastTone stays after the note has ended
-type State = { isReady: boolean, error: string | null, isSounding: boolean, last: HeardNote | null, cents: number, notes: HeardNote[],
+// isUnclear: there is a sound, but not a note
+type State = { isReady: boolean, error: string | null, isSounding: boolean, isUnclear: boolean, last: HeardNote | null, cents: number, notes: HeardNote[],
     length: number,         // of the next round, in bars
     rounds: { share: number, bars: number, bpm: number }[],     // the last ones that were finished
     version: number };      // of what the judge says
@@ -39,13 +42,15 @@ type State = { isReady: boolean, error: string | null, isSounding: boolean, last
 // Shows the note that the microphone hears, as it is written for the instrument, and how it goes with the score
 class HearingPanel extends React.Component<Props, State>
 {
-    state: State = { isReady: false, error: null, isSounding: false, last: null, cents: 0, notes: [], length: 8, rounds: [], version: -1 };
+    state: State = { isReady: false, error: null, isSounding: false, isUnclear: false, last: null, cents: 0, notes: [], length: 8, rounds: [], version: -1 };
 
     private microphone = new Microphone();
     private tracker = new NoteTracker();
     private level = React.createRef<HTMLDivElement>();
     private animation = 0;
     private isGone = false;
+    // how many readings in a row were not clear
+    private unclear = 0;
 
     componentDidMount()
     {
@@ -97,7 +102,7 @@ class HearingPanel extends React.Component<Props, State>
         const reading = readings[readings.length - 1];
         if (this.level.current)
         {
-            const decibels = 20 * Math.log10(reading.loudness + 1e-9);
+            const decibels = 20 * Math.log10(reading.level + 1e-9);
             const part = Math.min(1, Math.max(0, (decibels - quietest) / (loudest - quietest)));
             this.level.current.style.transform = `scaleX(${part})`;
         }
@@ -106,7 +111,12 @@ class HearingPanel extends React.Component<Props, State>
         judge.hear(readings);
         added.forEach(({ tone, since }) => judge.play({ tone, at: since }));
         const { current } = this.tracker;
-        const { isSounding, cents, notes } = this.state;
+        const { isSounding, isUnclear, cents, notes } = this.state;
+        readings.forEach(({ tone, loudness }) => { this.unclear = tone === null && loudness > 0 ? this.unclear + 1 : 0; });
+        if ((this.unclear > unclearFor) !== isUnclear)
+        {
+            this.setState({ isUnclear: this.unclear > unclearFor });
+        }
         if (isNew)
         {
             this.setState({ notes: notes.concat(added).slice(-remembered), last: added[added.length - 1] });
@@ -185,7 +195,7 @@ class HearingPanel extends React.Component<Props, State>
     render()
     {
         const { transpose, hearsApp } = this.props;
-        const { isReady, error, isSounding, last, cents } = this.state;
+        const { isReady, error, isSounding, isUnclear, last, cents } = this.state;
         if (error || !isReady)
         {
             return <section className="panel hearing" aria-label="Microphone">
@@ -201,9 +211,10 @@ class HearingPanel extends React.Component<Props, State>
                 </div>
                 <div className="heardDetails">
                     <div className="tuning" title="How far from the note it is"><i style={{ left: `${50 + cents}%`, opacity: isSounding ? 1 : 0.3 }}/></div>
-                    <span>{isSounding ? tuning : 'Listening\u2026'}
+                    <span>{isSounding ? tuning : isUnclear ? 'A sound, but no clear note' : 'Listening\u2026'}
                         {last && transpose % 12 !== 0 && `, sounds ${nameOf(last.tone)}`}</span>
                     <div className="level" title="How loud it is"><div ref={this.level}/></div>
+                    {this.microphone.name && <small className="microphoneName" title={this.microphone.name}>{this.microphone.name}</small>}
                 </div>
                 <div className="heardNotes">
                     {this.renderRound()}

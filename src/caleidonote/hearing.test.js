@@ -1,5 +1,5 @@
 import { findPitch, frequencyOf, halve, loudness, toneOf } from './pitch';
-import NoteTracker from './NoteTracker';
+import NoteTracker, { Room } from './NoteTracker';
 
 const rate = 48000;
 const size = 2048;
@@ -114,7 +114,38 @@ describe('notes', () =>
 
     it('are not made of the noise of the room', () =>
     {
-        expect(hear([[4, 0.002, 60]]).found).toEqual([]);
+        expect(hear([[4, 0, 60]]).found).toEqual([]);
+    });
+});
+
+describe('the room', () =>
+{
+    // [loudness, isClear, how many times], and the last answer of each
+    const listen = sounds =>
+    {
+        const room = new Room();
+        return sounds.map(([loudness, isClear, times]) => Array.from({ length: times }, () => room.isSound(loudness, isClear)).pop());
+    };
+
+    it('does not hide quiet notes', () =>
+    {
+        expect(listen([[0.0003, false, 50], [0.0012, true, 200], [0.0003, false, 50]])).toEqual([false, true, false]);
+    });
+
+    it('can be noisy, or hum', () =>
+    {
+        expect(listen([[0.005, false, 50], [0.02, true, 50]])).toEqual([false, true]);
+        expect(listen([[0.003, true, 100], [0.01, true, 50], [0.003, true, 100]])).toEqual([false, true, false]);
+    });
+
+    it('is known again after starting in the middle of a note, or a silence', () =>
+    {
+        expect(listen([[0, false, 30], [0.05, true, 50], [0.0005, false, 5], [0.05, true, 50]])).toEqual([false, false, false, true]);
+    });
+
+    it('can become noisier', () =>
+    {
+        expect(listen([[0.0005, false, 50], [0.004, false, 20], [0.004, false, 1500], [0.02, true, 10]])).toEqual([false, true, false, true]);
     });
 });
 
@@ -134,7 +165,7 @@ it('hears a quick line as it is played', () =>
     {
         const samples = sound.slice(end - size, end);
         const pitch = find(samples);
-        const note = tracker.hear({ tone: pitch && pitch.clarity >= 0.9 ? toneOf(pitch.frequency) : null, loudness: loudness(samples) }, end / rate);
+        const note = tracker.hear({ tone: pitch && pitch.clarity >= 0.7 ? toneOf(pitch.frequency) : null, loudness: loudness(samples) }, end / rate);
         note && found.push(note.tone);
     }
     expect(found).toEqual(line);

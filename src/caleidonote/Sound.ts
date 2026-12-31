@@ -147,6 +147,43 @@ export class Sound
         oscillator.stop(end);
     }
 
+    // The same as click, but very high and without a note: a microphone that listens for notes does not mind it
+    tick = (at: number, accent: boolean): void =>
+    {
+        const ready = this.ready('metronome');
+        if (!ready)
+        {
+            return;
+        }
+        const { context, output } = ready;
+        const start = this.startFor(at, context);
+        if (start === null)
+        {
+            return;
+        }
+        const seconds = 0.04;
+        const buffer = context.createBuffer(1, Math.ceil(seconds * context.sampleRate), context.sampleRate);
+        const samples = buffer.getChannelData(0);
+        for (let i = 0; i < samples.length; ++i)
+        {
+            samples[i] = Math.random() * 2 - 1;
+        }
+        const source = context.createBufferSource();
+        source.buffer = buffer;
+        const volume = context.createGain();
+        volume.gain.setValueAtTime(accent ? 1 : 0.5, start);
+        volume.gain.exponentialRampToValueAtTime(0.001, start + seconds);
+        const filters = [0, 1].map(() =>
+        {
+            const filter = context.createBiquadFilter();
+            filter.type = 'highpass';
+            filter.frequency.value = accent ? 5000 : 7000;
+            return filter;
+        });
+        [...filters, volume, output].reduce((from: AudioNode, to: AudioNode) => from.connect(to), source);
+        source.start(start);
+    }
+
     // tone: semitones above middle C. at: as in click. The louder it is, the brighter: 1 is normal
     note = (at: number, seconds: number, tone: number, loudness: number = 1, legato: boolean = false,
         channel: Channel = 'notes', voice: Voice = voices[0]): void =>

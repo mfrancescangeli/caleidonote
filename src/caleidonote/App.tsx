@@ -233,6 +233,11 @@ class App extends React.Component<{},AppState>
         {
             this.sound.setVolumes(change.volumes);
         }
+        if (change.microphone)
+        {
+            // playing along needs one, and it can still be turned off
+            this.onSoundChange({ metronome: true });
+        }
         const clef = this.clef();
         this.setState(({ options }) => ({ options: { ...options, ...change } }), () =>
         {

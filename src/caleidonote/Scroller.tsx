@@ -310,6 +310,7 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
             // nothing is heard or expected after the end of a round
             const end = round ? round.bars[round.bars.length - 1] - 0.01 : Infinity;
             const until = Math.min(end, time + Math.max(0, soundAhead + sound.latency() - wait) * beatsPerSecond);
+            const click = judge ? sound.tick : sound.click;
             const secondsAt = (beats: number) => now + wait + (beats - time) / beatsPerSecond;
             if (round)
             {
@@ -318,7 +319,7 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
                     const at = round.bars[0] - (round.count - i) * round.beat;
                     if (at > this.lastSound && at <= until)
                     {
-                        sound.click(secondsAt(at), i === 0);
+                        click(secondsAt(at), i === 0);
                     }
                 }
             }
@@ -326,7 +327,7 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
             {
                 painter.beatsBetween(this.lastSound, until)
                     .filter(beat => !backbeats || beat.backbeat)
-                    .forEach(beat => sound.click(secondsAt(beat.time), beat.accent && !backbeats));
+                    .forEach(beat => click(secondsAt(beat.time), beat.accent && !backbeats));
             }
             if (playNotes)
             {

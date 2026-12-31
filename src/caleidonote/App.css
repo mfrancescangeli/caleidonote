@@ -489,6 +489,15 @@
     transform: scaleX(0);
     transform-origin: left;
 }
+.microphoneName
+{
+    display: block;
+    margin-top: 4px;
+    overflow: hidden;
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
 .heardNotes
 {
     flex: 1 1 260px;

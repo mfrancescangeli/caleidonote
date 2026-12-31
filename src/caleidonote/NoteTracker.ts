@@ -1,10 +1,43 @@
-// A piece of sound: see pitch.ts. tone: in semitones above middle C, with decimals, or null if it is not clear
+// A piece of sound: see pitch.ts. tone: in semitones above middle C, with decimals, or null if it is not clear.
+// loudness: 0 if there is only the noise of the room
 export type Reading = { tone: number | null, loudness: number };
 // since: when it started, in seconds
 export type HeardNote = { id: number, tone: number, since: number };
 
-// Quieter than this there is only the noise of the room
-export const silence = 0.004;
+// No microphone hears anything useful below this
+const quietest = 0.0006;
+// A note is this much louder than the room
+const overRoom = 1.6;
+// How many readings it takes to know the room at the beginning, and how fast it can become noisier after that
+const toKnow = 20;
+const noisier = 1.004;
+
+// Tells sounds from the noise of the room. Microphones are very different, so it cannot be always the same limit
+export class Room
+{
+    private first: number[] = [];
+    private noise = 0;
+
+    // isClear: it is like a note, so it says nothing about the noise unless it is quieter
+    isSound = (loudness: number, isClear: boolean): boolean =>
+    {
+        // before it starts there is nothing at all
+        if (loudness > 0 && this.first.length < toKnow)
+        {
+            this.first.push(loudness);
+            this.noise = [...this.first].sort((a, b) => a - b)[Math.floor(this.first.length / 2)];
+        }
+        else if (loudness < this.noise)
+        {
+            this.noise = loudness;
+        }
+        else if (!isClear)
+        {
+            this.noise = Math.min(loudness, Math.max(this.noise, quietest / 10) * noisier);
+        }
+        return loudness > Math.max(quietest, this.noise * overRoom);
+    }
+}
 // in seconds: shorter ones are the noise at the start of a note, or mistakes
 const shortest = 0.04;
 // a note can be unclear for a moment without ending
@@ -33,7 +66,7 @@ export class NoteTracker
     // time: in seconds. Gives a note when a new one is heard
     hear = ({ tone, loudness }: Reading, time: number): HeardNote | null =>
     {
-        if (tone === null || loudness < silence)
+        if (tone === null || loudness === 0)
         {
             if (time - this.lastClear > longestGap)
             {
@@ -54,7 +87,7 @@ export class NoteTracker
             this.next = null;
             return null;
         }
-        const nearest = Math.round(tone);
+        const nearest = (Math.round(tone) + 0);
         if (!isAgain)
         {
             if (!this.next || this.next.tone !== nearest)
