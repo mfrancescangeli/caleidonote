@@ -143,6 +143,11 @@ describe('the room', () =>
         expect(listen([[0, false, 30], [0.05, true, 50], [0.0005, false, 5], [0.05, true, 50]])).toEqual([false, false, false, true]);
     });
 
+    it('can be hidden by the microphone', () =>
+    {
+        expect(listen([[0, false, 100], [0.01, false, 2], [0.02, true, 30], [0, false, 20], [0.005, true, 20]])).toEqual([false, true, true, false, true]);
+    });
+
     it('can become noisier', () =>
     {
         expect(listen([[0.0005, false, 50], [0.004, false, 20], [0.004, false, 1500], [0.02, true, 10]])).toEqual([false, true, false, true]);

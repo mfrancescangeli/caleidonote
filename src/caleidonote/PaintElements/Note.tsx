@@ -9,6 +9,7 @@ const stemLength = 3.5;
 const ledgerWidth = 0.16;
 const ledgerExtension = 0.4;    // on each side of the note
 const signGap = 0.25;           // between a sharp, flat or natural and its note
+const signSteps = 6;            // two signs closer than this, in lines and spaces, cannot be one above the other
 
 const signs: { [alt: number]: GlyphName } = { [-1]: 'accidentalFlat', 0: 'accidentalNatural', 1: 'accidentalSharp' };
 
@@ -22,8 +23,10 @@ const flags: { [power: number]: { up: GlyphName, upY: number, down: GlyphName, d
     [-6]: { up: 'flag64thUp', upY: 1.17, down: 'flag64thDown', downY: -1.24, stem: 1.5 },
 };
 
+// Another note, only its head: what was played instead
+export type PlayedHead = { pitch: number, alt: number, natural: boolean, colour: string };
 // How it was played: another colour and, if there is one, some text under it
-export type Mark = { colour: string, text: string };
+export type Mark = { colour: string, text: string, played?: PlayedHead };
 
 const textSize = 15;
 
@@ -190,6 +193,69 @@ class Note extends Symbol
         if ( sign )
         {
             DrawUtils.drawGlyph(ctx, sign, x + (this.signLeft() as number), y, space);
+        }
+        ctx.restore();
+        if (this.mark && this.mark.played)
+        {
+            this.drawPlayed(ctx, this.mark.played);
+        }
+    };
+
+    // In the same place as the written one, as in a chord, if there is room
+    private drawPlayed = (ctx: CanvasRenderingContext2D, { pitch, alt, natural, colour }: PlayedHead) =>
+    {
+        const { space } = this.context;
+        const y = space * 3 - pitch * space/2;
+        const width = DrawUtils.glyphWidth('noteheadBlack') * space;
+        const sign = alt !== 0 || natural ? signs[alt] : null;
+        const signWidth = sign ? DrawUtils.glyphWidth(sign) * space : 0;
+        const steps = Math.abs(pitch - this.pitch);
+        const hasLedger = pitch <= 0 || pitch >= 12;
+        const half = width/2 + (hasLedger ? ledgerExtension * space : 0);
+        const gap = signGap * space;
+        let x = this.centerX;
+        let xSign = x - half - gap - signWidth;
+        if (steps === 0)
+        {
+            // on the same line there is only another sign, which has to be next to its note
+            xSign = x + this.headRight() + gap;
+            x = xSign + signWidth + gap + half;
+        }
+        else
+        {
+            const left = this.signLeft();
+            if (left !== null && steps < signSteps)
+            {
+                xSign = Math.min(xSign, x + left - gap/2 - signWidth);
+            }
+            if (steps === 1)
+            {
+                xSign = Math.min(xSign, x - this.halfWidth() * space - gap - signWidth);
+                x += (this.headWidth() * space + width) / 2;
+            }
+        }
+        ctx.save();
+        ctx.fillStyle = ctx.strokeStyle = colour;
+        ctx.lineWidth = ledgerWidth * space;
+        const ledgerLine = (at: number) =>
+        {
+            ctx.beginPath();
+            ctx.moveTo(x - half, space * 3 - at * space/2);
+            ctx.lineTo(x + half, space * 3 - at * space/2);
+            ctx.stroke();
+        };
+        for (let at = 0; at >= pitch; at -= 2)
+        {
+            ledgerLine(at);
+        }
+        for (let at = 12; at <= pitch; at += 2)
+        {
+            ledgerLine(at);
+        }
+        DrawUtils.drawGlyph(ctx, 'noteheadBlack', x - width/2, y, space);
+        if (sign)
+        {
+            DrawUtils.drawGlyph(ctx, sign, xSign, y, space);
         }
         ctx.restore();
     };

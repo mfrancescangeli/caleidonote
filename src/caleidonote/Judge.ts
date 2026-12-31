@@ -10,8 +10,9 @@ export type PlayedNote = { at: number, tone: number };
 
 // unsure: something was heard, but not clearly enough to say. skipped: nobody was playing
 export type Result = 'right' | 'wrong' | 'missed' | 'unsure' | 'skipped';
-// played: the name of what was played instead, if it was wrong
-export type Verdict = { note: ExpectedNote, result: Result, played: string | null };
+// played: the name of what was played instead, if it was wrong. distance: from the written note to it, in semitones.
+// For who plays everything in another octave, it is as if it was in the one of the score
+export type Verdict = { note: ExpectedNote, result: Result, played: string | null, distance: number };
 
 // How far from its time a note can be played
 const reach = 0.35;
@@ -21,6 +22,7 @@ const usualLag = 0.08;
 const shortestLag = -0.1;
 const longestLag = 0.4;
 const lagsKept = 15;
+const octavesKept = 5;
 // How long to wait before deciding. A right note could still be the next one, played early
 const waitRight = 0.2;
 const waitOthers = 0.5;
@@ -55,6 +57,8 @@ export class Judge
     private lastPlayed: number[] = [];
     private sound: (Reading & { time: number })[] = [];
     private lags: number[] = [];
+    // how much higher than written the last right notes were
+    private octaves: number[] = [];
 
     // for another piece
     reset = (isRound = false): void =>
@@ -107,6 +111,9 @@ export class Judge
         const sorted = [...this.lags].sort((a, b) => a - b);
         return Math.min(longestLag, Math.max(shortestLag, sorted[Math.floor(sorted.length / 2)]));
     }
+
+    private octave = (): number =>
+        this.octaves.length < 3 ? 0 : [...this.octaves].sort((a, b) => a - b)[Math.floor(this.octaves.length / 2)];
 
     // Which of the played notes the first expected one is, or -1. It depends on all the others: they are in the same order
     private match = (): number =>
@@ -180,10 +187,12 @@ export class Judge
             if (played && isRight)
             {
                 this.lags = this.lags.concat(played.at - note.at).slice(-lagsKept);
+                this.octaves = this.octaves.concat(Math.round((played.tone - note.tone) / 12)).slice(-octavesKept);
             }
             const isPlaying = this.lastPlayed.some(at => at > note.at - playingFor && at <= note.at + this.lag());
             const result = isRight ? 'right' : played ? 'wrong' : this.isUnsure(note) ? 'unsure' : isPlaying || this.isRound ? 'missed' : 'skipped';
-            verdicts.push({ note, result, played: played && !isRight ? nameOf(played.tone - note.transpose, note.name) : null });
+            verdicts.push({ note, result, played: played && !isRight ? nameOf(played.tone - note.transpose, note.name) : null,
+                distance: played && !isRight ? played.tone - note.tone - 12 * this.octave() : 0 });
         }
         verdicts.forEach(this.count);
 

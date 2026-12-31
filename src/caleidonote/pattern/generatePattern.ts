@@ -6,7 +6,9 @@ import { Meter, Mode, Pattern, Pitch, PlayedItem } from './types';
 // signature: number of sharps, or of flats if negative; null if it is not to be shown.
 // meter: only where bars are counted, which is in scripts
 export type Repetition =
-    { tonic: Pitch, mode: Mode, move: number, signature: number | null, meter?: Meter, items: PlayedItem[] };
+    { tonic: Pitch, mode: Mode, move: number, signature: number | null, meter?: Meter, items: PlayedItem[],
+        // its bar lines have been added, so there can be a whole repetition without any: see addBars.ts
+        isBarred?: boolean };
 
 const initial: Step =
 {

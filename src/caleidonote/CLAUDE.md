@@ -67,6 +67,10 @@ than the time that the device takes to make them heard (`latency`).
 | `voices.ts` | The sounds to choose from, and the instruments. For transposing ones the score stays as it is and only the sound moves; one reads the bass clef |
 | `voicing.ts` | The notes played for a chord name |
 | `OptionsPanel.tsx` | Options that are set once in a while. What is used while playing goes in the bar in `App.tsx` instead |
+| `wrongNote.ts` | Where a wrong note goes on the staff. `PainterNote.markWrong` chooses its sign, and `Note` draws it |
+| `Scroller.goBack` | After a round the score can be dragged back: `Painter.keepsAll` keeps what went out of sight |
+| `addBars.ts` | Bar lines, in 4/4, for music that has none of its own |
+| `PracticeBar.tsx` | Playing along: its own row, always visible. A round turns on the microphone, and starts when it is ready (`App.onStartRound`) |
 | `Sound.ts` | The metronome and the notes, with Web Audio |
 | `pitch.ts`, `NoteTracker.ts`, `Microphone.ts`, `HearingPanel.tsx` | What the microphone hears: the pitch of a piece of sound, from there to notes, and the panel that shows them. One note at a time, nothing is sent or kept. Breath and rumble are filtered out, and the limit for silence follows the noise of the room (`Room`). With the microphone on the metronome is `Sound.tick`, above what it listens to |
 | `Judge.ts` | Compares what is played with the score. Scroller gives it the notes just before their time, HearingPanel what is heard; it finds which one is which, and Scroller marks the notes. Any octave is right. In a round (`Timeline.round`, `Scroller.followRound`) there is a count-in, some bars, and a result |

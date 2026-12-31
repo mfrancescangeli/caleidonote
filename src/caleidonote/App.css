@@ -127,6 +127,21 @@
     border: 1px solid var(--line);
     border-radius: 6px;
 }
+/* a finished round */
+.canGoBack
+{
+    cursor: grab;
+    user-select: none;
+    touch-action: pan-y;
+}
+.canGoBack:active
+{
+    cursor: grabbing;
+}
+.canGoBack:focus-visible
+{
+    outline: 2px solid var(--accent);
+}
 .clef
 {
     position: absolute;
@@ -420,15 +435,85 @@
     }
 }
 
+/* playing along: always there, with what the microphone hears below it */
+.practice
+{
+    margin-bottom: 12px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+}
+.practiceBar
+{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+}
+.practiceBar h4
+{
+    margin: 0 20px 0 0;
+    font-size: 16px;
+    font-weight: 600;
+}
+.practiceBar .soundSwitch
+{
+    margin-left: 0;
+    margin-right: 12px;
+}
+.practiceBar .round
+{
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    margin-left: auto;
+}
+.practiceBar .round > span
+{
+    margin: 0 16px 0 6px;
+    color: var(--quiet);
+    font-variant-numeric: tabular-nums;
+}
+.practiceBar .round > div button
+{
+    min-width: 0;
+    margin-right: 4px;
+    padding: 4px 10px;
+}
+@media (max-width: 600px)
+{
+    .practiceBar h4
+    {
+        flex-basis: 100%;
+        margin-top: 4px;
+    }
+    .practiceBar .soundSwitch
+    {
+        margin-right: 8px;
+    }
+    .practiceBar .soundSwitch > span:first-child
+    {
+        padding: 6px 4px;
+    }
+    .practiceBar .round
+    {
+        flex-basis: 100%;
+    }
+    .practiceBar .round > button
+    {
+        margin-left: auto;
+    }
+}
+
 /* what the microphone hears */
 .hearing
 {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    min-height: 104px;
+    min-height: 96px;
     box-sizing: border-box;
-    margin-bottom: 12px;
+    margin-top: 6px;
+    padding: 8px 0 6px;
+    border-top: 1px solid var(--line);
     color: var(--quiet);
     font-size: 14px;
 }
@@ -533,21 +618,6 @@
 .heardNotes .total
 {
     margin-left: 12px;
-}
-.heardNotes .round
-{
-    margin-bottom: 4px;
-    color: #f1ece2;
-}
-.heardNotes .round button
-{
-    min-width: 0;
-    margin-right: 4px;
-    padding: 3px 9px;
-}
-.heardNotes .round > span
-{
-    margin-right: 10px;
 }
 .heardNotes .right { color: var(--right); }
 .heardNotes .wrong { color: var(--wrong); }

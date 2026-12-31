@@ -10,7 +10,6 @@ import { Button } from '@material-ui/core';
 const octaveOf = (tone: number) => Math.floor(tone / 12) + 4;
 
 const remembered = 16;
-const lengths = [4, 8, 16, 32];
 const roundsKept = 6;
 // In cents: closer than this is in tune
 const inTune = 10;
@@ -26,8 +25,8 @@ type Props = {
     bars: number | null,    // of the current round, or null without one
     round: RoundStatus | null,
     bpm: number,
-    onStartRound: (bars: number) => void,
-    onStopRound: () => void,
+    length: number,         // of the next round, in bars
+    onListening: (isListening: boolean) => void,    // it is ready, or it cannot be
     transpose: number,      // semitones from what is written to what is heard
     isBass: boolean,
     hearsApp: boolean       // the app is making sounds too
@@ -35,14 +34,13 @@ type Props = {
 // cents: from the current note. lastTone stays after the note has ended
 // isUnclear: there is a sound, but not a note
 type State = { isReady: boolean, error: string | null, isSounding: boolean, isUnclear: boolean, last: HeardNote | null, cents: number, notes: HeardNote[],
-    length: number,         // of the next round, in bars
     rounds: { share: number, bars: number, bpm: number }[],     // the last ones that were finished
     version: number };      // of what the judge says
 
 // Shows the note that the microphone hears, as it is written for the instrument, and how it goes with the score
 class HearingPanel extends React.Component<Props, State>
 {
-    state: State = { isReady: false, error: null, isSounding: false, isUnclear: false, last: null, cents: 0, notes: [], length: 8, rounds: [], version: -1 };
+    state: State = { isReady: false, error: null, isSounding: false, isUnclear: false, last: null, cents: 0, notes: [], rounds: [], version: -1 };
 
     private microphone = new Microphone();
     private tracker = new NoteTracker();
@@ -60,8 +58,16 @@ class HearingPanel extends React.Component<Props, State>
             {
                 this.setState({ isReady: true });
                 this.animation = window.requestAnimationFrame(this.step);
+                this.props.onListening(true);
             }
-        }, error => !this.isGone && this.setState({ error: error.message }));
+        }, error =>
+        {
+            if (!this.isGone)
+            {
+                this.setState({ error: error.message });
+                this.props.onListening(false);
+            }
+        });
     }
 
     componentDidUpdate(prevProps: Props)
@@ -137,29 +143,13 @@ class HearingPanel extends React.Component<Props, State>
         return Math.round(100 * right / Math.max(1, right + wrong + missed));
     }
 
-    private renderRound = () =>
+    private renderRounds = () =>
     {
-        const { bars, round, onStartRound, onStopRound } = this.props;
-        const { length, rounds } = this.state;
-        if (bars !== null && !(round && round.isOver))
-        {
-            return <div className="round">
-                <span>{!round || round.count > 0 ? 'Get ready\u2026' : `Bar ${round.bar} of ${bars}`}</span>
-                <Button size="small" color="primary" onClick={onStopRound}>Stop</Button>
-            </div>;
-        }
+        const { length } = this.props;
         // only the ones of the same length can be compared
-        const alike = rounds.filter(one => one.bars === length);
-        return <>
-            <div className="round">
-                <span>Play a round of</span>
-                {lengths.map(one => <Button key={one} size="small" variant={one === length ? 'outlined' : 'text'} aria-pressed={one === length}
-                    onClick={() => this.setState({ length: one })}>{one}</Button>)}
-                <span>bars</span>
-                <Button size="small" variant="contained" color="primary" onClick={() => onStartRound(length)}>{bars === null ? 'Start' : 'Play again'}</Button>
-            </div>
-            {alike.length > 1 && <span>Your rounds of {length} bars: {alike.map(({ share, bpm }) => `${share}% at ${bpm} BPM`).join(', ')}</span>}
-        </>;
+        const alike = this.state.rounds.filter(one => one.bars === length);
+        return alike.length > 1
+            && <span>Your rounds of {length} bars: {alike.map(({ share, bpm }) => `${share}% at ${bpm} BPM`).join(', ')}</span>;
     }
 
     private renderResults = () =>
@@ -171,8 +161,8 @@ class HearingPanel extends React.Component<Props, State>
         {
             const { notes } = this.state;
             return bars !== null && !(round && round.isOver) ? null : <>
-                <span>Or play along with the score: notes turn <b className="right">green</b> if they are right,
-                    {' '}<b className="wrong">red</b> with what you played if they are wrong, and <b className="missed">orange</b> if you missed them</span>
+                <span>Play along with the score, or start a round: notes turn <b className="right">green</b> if they are right
+                    {' '}and <b className="missed">orange</b> if you missed them. If one is wrong, what you played is next to it in <b className="wrong">red</b></span>
                 <div className="lastNotes">{notes.map(({ id, tone }) => <b key={id}>{nameOf(tone - transpose)}</b>)}</div>
             </>;
         }
@@ -194,18 +184,18 @@ class HearingPanel extends React.Component<Props, State>
 
     render()
     {
-        const { transpose, hearsApp } = this.props;
+        const { transpose, hearsApp, round } = this.props;
         const { isReady, error, isSounding, isUnclear, last, cents } = this.state;
         if (error || !isReady)
         {
-            return <section className="panel hearing" aria-label="Microphone">
+            return <div className="hearing">
                 <p className={error ? 'wrong' : ''} role="status">{error || 'Allow the microphone when the browser asks\u2026'}</p>
-            </section>;
+            </div>;
         }
         const written = last && last.tone - transpose;
         const tuning = Math.abs(cents) <= inTune ? 'in tune' : `${Math.abs(cents)} cents ${cents > 0 ? 'high' : 'low'}`;
         return (
-            <section className="panel hearing" aria-label="Microphone">
+            <div className="hearing">
                 <div className={isSounding ? 'heardNote' : 'heardNote past'}>
                     {written === null ? '\u2013' : <>{nameOf(written)}<small>{octaveOf(written)}</small></>}
                 </div>
@@ -217,11 +207,12 @@ class HearingPanel extends React.Component<Props, State>
                     {this.microphone.name && <small className="microphoneName" title={this.microphone.name}>{this.microphone.name}</small>}
                 </div>
                 <div className="heardNotes">
-                    {this.renderRound()}
                     {this.renderResults()}
+                    {this.renderRounds()}
+                    {round && round.isOver && <span>Drag the score to look back at the round</span>}
                     {hearsApp && <span>Use headphones, or it will hear the app too</span>}
                 </div>
-            </section>
+            </div>
         );
     }
 }

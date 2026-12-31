@@ -11,6 +11,9 @@ import Fetcher from './Fetcher';
 import Timeline, { SoundingNote } from './Timeline';
 import { phraseAfter, playJazz, Swing, swingRatio, swingTime } from './jazz';
 import { Clef } from './clefs';
+import { signatureDegrees } from './pattern/music';
+import { mod } from './PaintElements/Utils';
+import { placeOf } from './wrongNote';
 import { PlayedChord, SoundingChord, voicing } from './voicing';
 
 // In crotchets. Notes can be tied without an end, but it is not worth looking further than this
@@ -47,6 +50,7 @@ class PainterNote implements Painter
     private ratios: { start: number, ratio: number }[] = [];
     private swing: Swing | null = null;
     private newMarks: Note[] = [];
+    keepsAll = false;
 
     constructor(generator: Generator)
     {
@@ -77,7 +81,7 @@ class PainterNote implements Painter
     //this notifies that the canvas is going out of sight (in canvas X)
     unpaint = ( upToX: number ) : void =>
     {
-        while( !this.elementList.isEmpty())
+        while( !this.keepsAll && !this.elementList.isEmpty())
         {
             let f = this.elementList.front();
             if (f && f.centerX+f.bb.right() < upToX)
@@ -93,6 +97,12 @@ class PainterNote implements Painter
                 break;
             }
         }        
+    }
+
+    firstX = (): number | null =>
+    {
+        const first = this.elementList.front();
+        return first ? first.centerX + first.bb.left() : null;
     }
 
     signatureAt = (x: number): { signature: number, nextX: number } =>
@@ -229,6 +239,38 @@ class PainterNote implements Painter
     {
         notes.forEach(note => { note.mark = mark; });
         this.newMarks.push(...notes);
+    }
+
+    markWrong = (notes: Note[], { tone, distance, name, colour, written }:
+        { tone: number, distance: number, name: string, colour: string, written: string }) : void =>
+    {
+        const [first, ...tied] = notes;
+        if (first)
+        {
+            const place = placeOf(first, tone, distance, name);
+            this.mark([first], { colour: written, text: '', played: { ...place, natural: place.alt === 0 && this.isAltered(place.pitch, first), colour } });
+            this.mark(tied, { colour: written, text: '' });
+        }
+    }
+
+    // Whether a line or space already has a sharp or flat when it comes to a note: from the key, or in the same bar
+    private isAltered = (pitch: number, note: Note): boolean =>
+    {
+        let isFound = false;
+        let isBefore = true;
+        this.elementList.forEach(s =>
+        {
+            if (isBefore && s instanceof Bar)
+            {
+                isFound = false;
+            }
+            else if (isBefore && s instanceof Note && s.pitch === pitch)
+            {
+                isFound = s.alt !== 0;
+            }
+            isBefore = isBefore && s !== note;
+        });
+        return isFound || signatureDegrees(this.signatureAt(note.centerX).signature).includes(mod(pitch - this.clef.steps, 7));
     }
 
     // On top of the same notes in black

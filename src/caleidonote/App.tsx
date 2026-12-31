@@ -5,7 +5,8 @@ import SimpleSlider from './SimpleSlider'
 import { Button, Checkbox, FormControlLabel, MuiThemeProvider } from '@material-ui/core'
 import './App.css';
 import { FaPlay, FaPause } from 'react-icons/fa';
-import PatternGenerator from './PatternGenerator';
+import PatternGenerator, { patternSource } from './PatternGenerator';
+import { addBars } from './addBars';
 import PatternLibrary from './PatternLibrary';
 import Cheatsheet from './Cheatsheet';
 import CodeEditor from './CodeEditor';
@@ -16,6 +17,7 @@ import { chordVoices, instruments, voices } from './voices';
 import HearingPanel from './HearingPanel';
 import Judge from './Judge';
 import OptionsPanel, { Options } from './OptionsPanel';
+import PracticeBar, { Practice } from './PracticeBar';
 import { Exercise, exerciseScript, readExercise, writeExercise } from './exercise';
 import { theme } from './theme';
 import { insertSnippet, Snippet } from './insertSnippet';
@@ -35,6 +37,10 @@ type AppState = {
     playChords: boolean,
     showOptions: boolean,
     options: Options,
+    practice: Practice,
+    isListening: boolean,       // the microphone is ready
+    roundWaits: boolean,        // for the microphone
+    listenAttempt: number,      // to ask for the microphone again
     playing: boolean,
     patternText: string,
     patternError: ParseError | null,
@@ -70,7 +76,11 @@ class App extends React.Component<{},AppState>
             playNotes: false,
             playChords: false,
             showOptions: false,
-            options: { instrument: 0, voice: 0, chordVoice: 0, swing: 0, backbeats: false, volumes: normalVolumes, hideNotes: false, microphone: false, zoom: 1 },
+            options: { instrument: 0, voice: 0, chordVoice: 0, swing: 0, backbeats: false, volumes: normalVolumes, zoom: 1 },
+            practice: { hideNotes: false, microphone: false, length: 8 },
+            isListening: false,
+            roundWaits: false,
+            listenAttempt: 0,
             playing: true,
             painter: null,
             bars: null,
@@ -96,7 +106,7 @@ class App extends React.Component<{},AppState>
             this.pattern = result.pattern;
         }
         return result.ok
-            ? { patternText, patternError: null, painter: new PainterNote(new PatternGenerator(result.pattern, undefined, clef)),
+            ? { patternText, patternError: null, painter: new PainterNote(new PatternGenerator(addBars(patternSource(result.pattern)), undefined, clef)),
                 bars: null, roundStatus: null }
             : { patternText, patternError: result.error };
     }
@@ -124,7 +134,7 @@ class App extends React.Component<{},AppState>
         this.code = code;
         this.setState({ scriptError: null });
         const runner: ScriptRunner = new ScriptRunner(code,
-            () => this.setState({ painter: new PainterNote(new PatternGenerator(runner.next, undefined, this.clef())),
+            () => this.setState({ painter: new PainterNote(new PatternGenerator(addBars(runner.next), undefined, this.clef())),
                 bars, roundStatus: null, ...(bars === null ? {} : { playing: true }) } as AppState),
             scriptError => this.setState({ scriptError }));
         this.runner = runner;
@@ -224,19 +234,9 @@ class App extends React.Component<{},AppState>
     };
 
     private onOptionsChange = (change: Partial<Options>) => {
-        // a round is only for being judged
-        if (change.microphone === false && this.state.bars !== null)
-        {
-            this.stopRound();
-        }
         if (change.volumes)
         {
             this.sound.setVolumes(change.volumes);
-        }
-        if (change.microphone)
-        {
-            // playing along needs one, and it can still be turned off
-            this.onSoundChange({ metronome: true });
         }
         const clef = this.clef();
         this.setState(({ options }) => ({ options: { ...options, ...change } }), () =>
@@ -256,7 +256,7 @@ class App extends React.Component<{},AppState>
         }
         else if (this.pattern)
         {
-            this.setState({ painter: new PainterNote(new PatternGenerator(this.pattern, undefined, this.clef())),
+            this.setState({ painter: new PainterNote(new PatternGenerator(addBars(patternSource(this.pattern)), undefined, this.clef())),
                 bars, roundStatus: null, ...(bars === null ? {} : { playing: true }) } as AppState);
         }
     }
@@ -268,7 +268,51 @@ class App extends React.Component<{},AppState>
     }
 
     private stopRound = () => {
-        this.setState({ bars: null, roundStatus: null, playing: false });
+        this.setState({ bars: null, roundStatus: null, roundWaits: false, playing: false });
+    }
+
+    private onPracticeChange = (change: Partial<Practice>) => {
+        if (change.microphone === false)
+        {
+            // a round is only for being judged
+            if (this.state.bars !== null || this.state.roundWaits)
+            {
+                this.stopRound();
+            }
+            this.setState({ isListening: false });
+        }
+        if (change.microphone)
+        {
+            // playing along needs one, and it can still be turned off
+            this.onSoundChange({ metronome: true });
+        }
+        this.setState(({ practice }) => ({ practice: { ...practice, ...change } }));
+    }
+
+    // It turns on the microphone too, and waits for it
+    private onStartRound = () => {
+        const { practice, isListening } = this.state;
+        if (isListening)
+        {
+            this.startRound(practice.length);
+            return;
+        }
+        // it can only be done during a click
+        this.sound.start();
+        if (!practice.microphone)
+        {
+            this.onPracticeChange({ microphone: true });
+        }
+        this.setState(({ listenAttempt }) => ({ roundWaits: true, listenAttempt: listenAttempt + 1 }));
+    }
+
+    private onListening = (isListening: boolean) => {
+        const { roundWaits, practice } = this.state;
+        this.setState({ isListening, roundWaits: false });
+        if (isListening && roundWaits)
+        {
+            this.startRound(practice.length);
+        }
     }
 
     private onRound = (roundStatus: RoundStatus) => {
@@ -337,7 +381,7 @@ class App extends React.Component<{},AppState>
     render()
     {
         const { patternText, patternError, painter, showSyntax, mode, scriptText, scriptError, exercise,
-            metronome, playNotes, playChords, showOptions, options } = this.state;
+            metronome, playNotes, playChords, showOptions, options, practice, bars, roundStatus } = this.state;
         const isScript = mode === 'script';
         const error = mode !== 'pattern'
             ? scriptError && (scriptError.line ? `Line ${scriptError.line}: ` : '') + scriptError.message
@@ -370,16 +414,22 @@ class App extends React.Component<{},AppState>
                     </Button>
                 </div>
                 {showOptions && <OptionsPanel options={options} isOn={{ metronome, notes: playNotes, chords: playChords }} onChange={this.onOptionsChange}/>}
-                {options.microphone && <HearingPanel judge={this.judge} piece={mode === 'exercise' ? writeExercise(exercise) : text} bars={this.state.bars} round={this.state.roundStatus} bpm={this.state.bpm}
-                    onStartRound={this.startRound} onStopRound={this.stopRound} transpose={instruments[options.instrument].semitones}
-                    isBass={instruments[options.instrument].clef === bass} hearsApp={this.state.playing && (playNotes || playChords)}/>}
+                <section className="panel practice" aria-label="Practice">
+                    <PracticeBar practice={practice} bars={bars} round={roundStatus} isWaiting={this.state.roundWaits}
+                        onChange={this.onPracticeChange} onStart={this.onStartRound} onStop={this.stopRound}/>
+                    {practice.microphone && <HearingPanel key={this.state.listenAttempt} judge={this.judge}
+                        piece={mode === 'exercise' ? writeExercise(exercise) : text} length={practice.length}
+                        bars={bars} round={roundStatus} bpm={this.state.bpm} onListening={this.onListening}
+                        transpose={instruments[options.instrument].semitones}
+                        isBass={instruments[options.instrument].clef === bass} hearsApp={this.state.playing && (playNotes || playChords)}/>}
+                </section>
                 {/* below the options: its height follows the zoom, and would move them during a drag */}
                 {painter && <Scroller zoom={options.zoom} bpm={this.state.bpm} playing={this.state.playing} painter={painter}
                     sound={this.sound} metronome={metronome} backbeats={options.backbeats}
                     playNotes={playNotes} playChords={playChords} swing={swings[options.swing]}
                     voice={voices[options.voice]} chordVoice={chordVoices[options.chordVoice]}
-                    bars={this.state.bars} onRound={this.onRound}
-                    judge={options.microphone ? this.judge : null} hideNotes={options.hideNotes} transpose={instruments[options.instrument].semitones}/>}
+                    bars={bars} onRound={this.onRound}
+                    judge={practice.microphone ? this.judge : null} hideNotes={practice.hideNotes} transpose={instruments[options.instrument].semitones}/>}
                 <div className="editorBar">
                     {modeButton('Pattern', 'pattern', this.showPattern)}
                     {modeButton('Script', 'script', this.showScript)}

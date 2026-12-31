@@ -19,7 +19,7 @@ export const cheatsheet: Section[] =
             entry('notes', ['(3CDE', '(3CzE'], 'triplet, also with rests; any number from 2 to 9'),
             entry('notes', ['C-C'], 'tie; it can go over a bar line'),
             entry('notes', ['CD EF'], 'a space breaks the beam'),
-            entry('notes', ['|', '||', '|]'], 'bar line: single, double, final'),
+            entry('notes', ['|', '||', '|]'], 'bar line: single, double, final. Without any, there is one every 4 crotchets'),
         ]
     },
     {

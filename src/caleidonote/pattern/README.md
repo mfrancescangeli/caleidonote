@@ -55,10 +55,15 @@ line change together, and the shorter one repeats to match the longer:
     key: D G C & mode: dorian mixolydian ionian
     "auto" CDEG
 
+## Bar lines
+
+If the lick has no bar lines, the app writes one every four crotchets. A note that goes over one is
+split and tied. With at least one `|`, only the ones in the lick are drawn.
+
 ## Spelling
 
 A sharp or flat counts for its own note only. A natural sign is drawn by itself when the same note
-was sharp or flat earlier in the bar, or in the repetition if the lick has no bar lines.
+was sharp or flat earlier in the bar.
 
 A key you name keeps its name, unless its scale would need double sharps or flats, which cannot
 be drawn. Otherwise the name with the fewest accidentals wins.
@@ -74,8 +79,7 @@ Without `signature:` none is drawn, and every sharp and flat is written next to 
 The signature then moves with the notes, through `key`, `mode` and `transpose`, and is drawn at the
 start of a repetition when it changes; naturals cancel the last one when going to C major. The
 current one stays next to the clef. Only notes outside
-the key get a sign, which holds until the bar line, the next signature, or the end of the
-repetition if there are no bar lines.
+the key get a sign, which holds until the bar line or the next signature.
 
 The notes are still typed with their own sharps and flats, whatever the signature: in
 `signature: G`, `F` is F natural and `^F` is F sharp. The line only changes how notes are written,

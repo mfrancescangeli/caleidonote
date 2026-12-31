@@ -265,6 +265,28 @@ describe('a round', () =>
         expect(painter.positionAt(0)).toBeCloseTo(painter.xFrom(0));
     });
 
+    it('can be kept, to go back to it', () =>
+    {
+        const wayAhead = 100000;
+        const kept = keepsAll =>
+        {
+            const painter = new PainterNote(generator('CDEF GABc |'));
+            painter.round(8);
+            const before = painter.elementList.size();
+            const start = painter.firstX();
+            painter.keepsAll = keepsAll;
+            painter.unpaint(painter.xFrom(16));
+            return { isWhole: painter.elementList.size() === before, isStart: painter.firstX() === start, painter };
+        };
+        expect(kept(true)).toMatchObject({ isWhole: true, isStart: true });
+        expect(kept(false)).toMatchObject({ isWhole: false, isStart: false });
+        // and forgotten when it is not needed any more
+        const { painter } = kept(true);
+        painter.keepsAll = false;
+        painter.unpaint(wayAhead);
+        expect(painter.firstX()).toBe(null);
+    });
+
     it('is not ready if there is not enough music', () =>
     {
         const ready = repetitions("bar('x4 x4 x4 x4', 'C D E F')").slice(0, 3);

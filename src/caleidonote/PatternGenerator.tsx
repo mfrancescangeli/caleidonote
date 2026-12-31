@@ -41,6 +41,12 @@ const ticksPerCrotchet = 16;
 // Gives one repetition at a time, or undefined if there is none ready yet
 export type Source = () => Repetition | undefined;
 
+export function patternSource(pattern: Pattern, random?: Random): Source
+{
+    const repetitions = generatePattern(pattern, random);
+    return () => repetitions.next().value;
+}
+
 // Turns a pattern, or anything else that gives repetitions, into symbols, one whole repetition at a time.
 // That way every beam exists, and has set the stems of its notes, before any of them is drawn.
 export class PatternGenerator implements Generator
@@ -72,15 +78,7 @@ export class PatternGenerator implements Generator
     {
         this.clef = clef;
         this.creator = new NoteCreator(clef);
-        if (typeof music === 'function')
-        {
-            this.source = music;
-        }
-        else
-        {
-            const repetitions = generatePattern(music, random);
-            this.source = () => repetitions.next().value;
-        }
+        this.source = typeof music === 'function' ? music : patternSource(music, random);
         this.creator.moveCursor(startX);
     }
 
@@ -233,7 +231,7 @@ export class PatternGenerator implements Generator
         return alt !== (inBar === undefined ? inSignature : inBar);
     }
 
-    private layOut = ({ items, signature, meter }: Repetition): Symbol[] =>
+    private layOut = ({ items, signature, meter, isBarred }: Repetition): Symbol[] =>
     {
         const creator = this.creator;
         const symbols: Symbol[] = [];
@@ -256,13 +254,14 @@ export class PatternGenerator implements Generator
             onsets.push({ time, x: s.centerX });
             time += duration(denominator, dots, tuplet);
         };
-        if (time === 0 && items.some(item => item.kind === 'bar'))
+        const hasBars = isBarred || items.some(item => item.kind === 'bar');
+        if (time === 0 && hasBars)
         {
             this.atBarStart = true;
         }
 
         // without bar lines, each repetition is read on its own
-        if (!items.some(item => item.kind === 'bar'))
+        if (!hasBars)
         {
             this.altInBar = {};
         }

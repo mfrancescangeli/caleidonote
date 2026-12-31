@@ -66,6 +66,10 @@ const afterRound = 1.5;
 const roundTail = 0.25;
 // If the music is not enough for a round, it is known after this long, in seconds
 const longestWait = 2;
+// After a round the score can be moved back to its beginning. How far the arrow keys take it, in parts of the width
+const keyMove = 0.25;
+// What is drawn on the left of the screen while going back, in parts of the width, not to draw everything at each frame
+const drawnBefore = 0.7;
 // From the first note after a bar line back to the line, in score units
 const fromBarLine = 27;
 // Positions are the ones of the middle of notes, but they are played as soon as their left end gets there
@@ -89,6 +93,7 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
     clef = React.createRef<Clef>();
     private countdown = React.createRef<HTMLDivElement>();
     private roundEnd = React.createRef<HTMLDivElement>();
+    private notesWindow = React.createRef<HTMLDivElement>();
 
     constructor(props : any)
     {
@@ -116,6 +121,8 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
     componentDidMount()
     {
         window.addEventListener("resize", this.onResize);
+        // React's own cannot stop the page from scrolling
+        this.mainDiv.current && this.mainDiv.current.addEventListener('wheel', this.onWheel, { passive: false });
         this.onResize();
         this.animation = window.requestAnimationFrame(this.step);
         this.reset();
@@ -124,6 +131,7 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
     componentWillUnmount()
     {
         window.removeEventListener("resize", this.onResize);
+        this.mainDiv.current && this.mainDiv.current.removeEventListener('wheel', this.onWheel);
         window.cancelAnimationFrame(this.animation);
         this.props.sound.stop();
     }
@@ -141,6 +149,8 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
             this.roundStatus = null;
             this.roundAsked = null;
             this.roundEnded = null;
+            this.back = 0;
+            this.drag = null;
             this.props.judge && this.props.judge.reset(this.props.bars !== null);
             this.reset();
         }
@@ -151,6 +161,10 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
         if (this.props.bars === null && prevProps.bars !== null)
         {
             this.round = null;
+            this.back = 0;
+            this.drag = null;
+            this.props.painter.keepsAll = false;
+            this.toReset = true;
             if (this.props.judge)
             {
                 this.props.judge.isRound = false;
@@ -184,6 +198,86 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
         if (prevProps.playChords && !playChords)
         {
             sound.stop(['chords']);
+        }
+    }
+
+    // how far back the score is after a round, in score units
+    private back = 0;
+    // where the pointer was, while it moves the score
+    private drag: { id: number, x: number } | null = null;
+
+    private canGoBack = () : boolean => this.props.bars !== null && this.round !== null && this.roundStatus !== null && this.roundStatus.isOver;
+
+    // end: where the canvas is at the end of the round, in pixels
+    private furthestBack = (end: number) : number =>
+    {
+        const first = this.props.painter.firstX();
+        return first === null ? 0 : Math.max(0, Math.min(playX, this.playX()) - first - end / this.props.zoom);
+    }
+
+    // pixels: to the left if positive. Whether there was anywhere to go
+    private goBack = (pixels: number) : boolean =>
+    {
+        if (!this.canGoBack())
+        {
+            return false;
+        }
+        const { back } = this;
+        const end = this.scrollX - back * this.props.zoom;
+        this.back = Math.min(this.furthestBack(end), Math.max(0, back + pixels / this.props.zoom));
+        // it is moved at the next frame, but this can be called many times before that
+        this.scrollX = end + this.back * this.props.zoom;
+        return this.back !== back;
+    }
+
+    private onPointerDown = (event: React.PointerEvent<HTMLDivElement>) : void =>
+    {
+        if (this.canGoBack() && event.button === 0)
+        {
+            this.drag = { id: event.pointerId, x: event.clientX };
+            event.currentTarget.setPointerCapture(event.pointerId);
+        }
+    }
+
+    private onPointerMove = (event: React.PointerEvent) : void =>
+    {
+        if (this.drag && this.drag.id === event.pointerId)
+        {
+            this.goBack(event.clientX - this.drag.x);
+            this.drag.x = event.clientX;
+        }
+    }
+
+    private onPointerUp = () : void =>
+    {
+        this.drag = null;
+    }
+
+    private onWheel = (event: WheelEvent) : void =>
+    {
+        // zooming the page is something else
+        if (event.ctrlKey)
+        {
+            return;
+        }
+        const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+        const unit = event.deltaMode === 0 ? 1 : event.deltaMode === 1 ? 30 : this.state.width;
+        // at the ends, it scrolls the page
+        if (this.goBack(-delta * unit))
+        {
+            event.preventDefault();
+        }
+    }
+
+    private onKeyDown = (event: React.KeyboardEvent) : void =>
+    {
+        const { width } = this.state;
+        const moves: { [key: string]: number } = { ArrowLeft: width * keyMove, ArrowRight: -width * keyMove, Home: Infinity, End: -Infinity };
+        const move = moves[event.key];
+        if (move !== undefined && this.canGoBack())
+        {
+            event.preventDefault();
+            this.goBack(move);
         }
     }
 
@@ -280,6 +374,7 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
             else
             {
                 const round = this.round = this.findRound(bars, now);
+                painter.keepsAll = true;
                 this.time = round && round.bars[0] - round.count * round.beat - beforeCount * beatsPerSecond;
                 this.lastSound = this.lastExpected = this.time === null ? -Infinity : this.time;
             }
@@ -412,6 +507,16 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
         {
             const x = round && this.props.painter.xFrom(round.bars[round.bars.length - 1]);
             cover.style.display = x === null ? 'none' : 'block';
+            const { current: notes } = this.notesWindow;
+            if (notes && x !== null && this.props.hideNotes && this.canGoBack())
+            {
+                // the notes of the round are not hidden any more
+                notes.style.width = `${Math.max(0, (x - fromBarLine) * this.props.zoom + this.scrollX)}px`;
+            }
+            else if (notes)
+            {
+                notes.style.width = this.props.hideNotes ? `${this.playX() * this.props.zoom}px` : '100%';
+            }
             if (x !== null)
             {
                 cover.style.left = `${(x - fromBarLine) * this.props.zoom + this.scrollX}px`;
@@ -419,15 +524,20 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
         }
     }
 
-    private showVerdict = ({ note, result, played }: Verdict) : void =>
+    private showVerdict = ({ note, result, played, distance }: Verdict) : void =>
     {
         if (result === 'unsure')
         {
             this.props.painter.mark(note.symbols, { colour: ink, text: '?' });
         }
+        else if (played !== null)
+        {
+            this.props.painter.markWrong(note.symbols,
+                { tone: note.tone - note.transpose, distance, name: played, colour: marks.wrong, written: ink });
+        }
         else if (result !== 'skipped')
         {
-            this.props.painter.mark(note.symbols, { colour: marks[result], text: played || '' });
+            this.props.painter.mark(note.symbols, { colour: marks[result], text: '' });
         }
     }
 
@@ -438,15 +548,16 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
     }
 
     // scrolledZoom is the zoom at which the canvas has been scrolling until now
-    reset = (scrolledZoom: number = this.props.zoom) : void =>
+    // before: how much to draw on the left of what is visible, in pixels
+    reset = (scrolledZoom: number = this.props.zoom, before = 0) : void =>
     {
-        let offsetX = this.scrollX/scrolledZoom;
-        this.scrollX = 0;
+        let offsetX = this.scrollX/scrolledZoom + before/this.props.zoom;
+        this.scrollX = -before;
 
         const contexts = this.contexts();
         if (contexts)
         {
-            this.slideTo(0);
+            this.slideTo(this.scrollX);
             if (this.props.painter)
             {
                 this.paintBackground(contexts);
@@ -496,14 +607,14 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
         //scroll the canvas, so there is no need to redraw the notes
         if (this.state && this.props.painter)
         {
-            this.scrollX = this.advance(time/1000, elapsedtime);
+            this.scrollX = this.advance(time/1000, elapsedtime) + this.back * zoom;
         }
 
         // there is nothing on the left of the canvas
         if (this.toReset || this.scrollX > 0)
         {
             this.toReset = false;
-            this.reset();
+            this.reset(zoom, this.canGoBack() ? this.state.width * drawnBefore : 0);
         }
         
         const contexts = this.contexts();
@@ -543,15 +654,19 @@ export class Scroller extends React.Component<ScrollerProps, ScrollerState>
         const width = this.state ? this.state.width * widthRatio : 0;
         const resolution = this.state ? this.state.resolution : 1;
         const { hideNotes, metronome, playNotes, playChords, zoom } = this.props;
+        const canGoBack = this.canGoBack();
         const canvas = (ref: React.RefObject<HTMLCanvasElement>) =>
             <canvas ref={ref} className="scrollingDiv" style={{width, height}}
                 width={Math.round(width * resolution)} height={Math.round(height * resolution)}/>;
         return (
-        <div ref={this.mainDiv} className="parentDiv" style={{height, backgroundColor: paper}}>
+        <div ref={this.mainDiv} className={canGoBack ? 'parentDiv canGoBack' : 'parentDiv'} tabIndex={canGoBack ? 0 : undefined}
+            aria-label={canGoBack ? 'The round. Use the arrow keys to look back' : undefined}
+            onPointerDown={this.onPointerDown} onPointerMove={this.onPointerMove} onPointerUp={this.onPointerUp}
+            onPointerCancel={this.onPointerUp} onKeyDown={this.onKeyDown} style={{height, backgroundColor: paper}}>
         {this.state && canvas(this.canvas)}
         {/* it ends at the mark if they are hidden, so that notes come out of there */}
-        {this.state && <div className="notesWindow" style={{width: hideNotes ? this.playX() * zoom : '100%'}}>{canvas(this.notesCanvas)}</div>}
-        {this.state && (hideNotes || this.props.judge || metronome || playNotes || playChords) && <div className="playMark" style={{left: this.playX() * zoom}}/>}
+        {this.state && <div ref={this.notesWindow} className="notesWindow" style={{width: hideNotes ? this.playX() * zoom : '100%'}}>{canvas(this.notesCanvas)}</div>}
+        {this.state && !canGoBack && (hideNotes || this.props.judge || metronome || playNotes || playChords) && <div className="playMark" style={{left: this.playX() * zoom}}/>}
         {/* what comes after a round is not part of it */}
         <div ref={this.roundEnd} className="roundEnd" style={{display: 'none'}}/>
         <div ref={this.countdown} className="countdown" role="timer" style={{width: this.state ? this.playX() * zoom : 0}}/>

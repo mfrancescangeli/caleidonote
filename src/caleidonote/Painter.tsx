@@ -16,6 +16,12 @@ interface Painter {
     //this notifies that the canvas is going out of sight (in canvas X)
     unpaint(upToX: number): void;
 
+    // what goes out of sight is not forgotten, to be able to go back to it
+    keepsAll: boolean;
+
+    // where the music starts, or the part of it that has not been forgotten (in canvas X), or null if there is none
+    firstX(): number | null;
+
     // apply new offset to the graphics stuff and return the new rightmost coordinate (in canvas X)
     applyOffset(offset: number, context: CanvasRenderingContext2D): number;
 
@@ -50,6 +56,10 @@ interface Painter {
 
     // shows how a note was played, the next time that marks are painted
     mark(notes: Note[], mark: Mark): void;
+
+    // the same, with what was played instead of a note. tone: of the note, as it is written.
+    // distance: from there to what was played, in semitones. written: the colour of the note
+    markWrong(notes: Note[], played: { tone: number, distance: number, name: string, colour: string, written: string }): void;
     paintMarks(notesContext: CanvasRenderingContext2D): void;
 
     // paint background
