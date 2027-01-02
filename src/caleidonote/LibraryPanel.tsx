@@ -4,6 +4,8 @@ import { FaArrowLeft, FaChevronRight, FaEllipsisH, FaListUl, FaTimes } from 'rea
 import NameForm from './NameForm';
 import { addGroup, addToGroup, deleteExercise, deleteGroup, Drafts, findExerciseById, findGroup, Group, groupsOf, isOwn, Library, moveInGroup, newId,
     removeFromGroup, renameGroup, SavedExercise, search, updateExercise, withoutGroup } from './library';
+import ShareForm from './ShareForm';
+import { pack, saveFile } from './share';
 import { practiceKeys, practiceSettings, readPracticeSettings, writeValue } from './practiceSettings';
 import { splitPiece } from './piece';
 
@@ -12,6 +14,8 @@ type Props =
     library: Library,
     drafts: Drafts,
     current: string,        // the exercise that is open
+    initialGroup: string | null,    // to start from this one
+    onFile: (file: File) => void,   // to add what is in it
     onOpen: (id: string, group: string | null) => void,
     onNew: () => void,
     onDiscard: (id: string) => void,
@@ -24,7 +28,7 @@ type State =
     group: string | null,       // the one that is shown, or null for all of them
     adding: string,             // what is searched to be added to it
     menu: string | null,        // the exercise whose actions are shown
-    form: 'newGroup' | 'renameGroup' | 'rename' | null
+    form: 'newGroup' | 'renameGroup' | 'rename' | 'share' | null
 };
 
 const noGroup = 'none';
@@ -46,14 +50,15 @@ const count = (n: number) => n === 1 ? '1 exercise' : `${n} exercises`;
 // Everything that can be opened: groups, what is in them, and a search for both
 class LibraryPanel extends React.Component<Props, State>
 {
-    state: State = { query: '', group: null, adding: '', menu: null, form: null };
+    state: State = { query: '', group: this.props.initialGroup, adding: '', menu: null, form: null };
     private panel = React.createRef<HTMLDivElement>();
+    private file = React.createRef<HTMLInputElement>();
 
     componentDidMount()
     {
         // on a phone the search would open the keyboard, over the list
         const panel = this.panel.current!;
-        (window.innerWidth > 600 ? panel.querySelector('input')! : panel).focus();
+        (window.innerWidth > 600 && this.state.group === null ? panel.querySelector('input')! : panel).focus();
     }
 
     private show = (group: string | null) =>
@@ -215,6 +220,14 @@ class LibraryPanel extends React.Component<Props, State>
                     : <div className="libraryButtons">
                         <Button color="primary" size="small" onClick={onNew}>New exercise</Button>
                         <Button color="primary" size="small" onClick={() => this.setState({ form: 'newGroup' })}>New group</Button>
+                        <Button color="primary" size="small" onClick={() => this.file.current!.click()}>Add from a file</Button>
+                        <input ref={this.file} type="file" accept=".json,application/json" hidden aria-label="File to add" onChange={event =>
+                        {
+                            const file = event.target.files && event.target.files[0];
+                            // the same one can be chosen again
+                            file && this.props.onFile(file);
+                            event.target.value = '';
+                        }}/>
                     </div>}
                 {draftIds.length > 0 && <><h4>Not saved yet</h4><ul>{draftIds.map(id =>
                 {
@@ -242,6 +255,10 @@ class LibraryPanel extends React.Component<Props, State>
                         {alone.length > 0 && this.renderGroup({ id: noGroup, name: 'Not in a group', exercises: alone.map(({ id }) => id) })}
                     </ul>
                     : <p>Your own exercises and groups will be here.</p>}
+                {library.exercises.length > 0 && <div className="libraryButtons">
+                    <Button size="small" title="To keep a copy, or to have them on another device"
+                        onClick={() => saveFile('My exercises', pack(library, library.groups, library.exercises))}>Save all to a file</Button>
+                </div>}
                 <h4>Built in</h4>
                 <ul>{findBuiltIn(library).map(this.renderGroup)}</ul>
             </>}
@@ -270,11 +287,15 @@ class LibraryPanel extends React.Component<Props, State>
                 : <div className="libraryButtons">
                     {group.exercises.length > 0 && <Button variant="contained" color="primary" size="small"
                         onClick={() => onOpen(group.exercises[0], group.id)}>Start from the first</Button>}
+                    {group.id !== noGroup && group.exercises.length > 0 && <Button size="small" aria-expanded={form === 'share'}
+                        onClick={() => this.setState({ form: form === 'share' ? null : 'share', menu: null })}>Share</Button>}
                     {isMine && <Button size="small" onClick={() => this.setState({ form: 'renameGroup', menu: null })}>Rename group</Button>}
                     {isMine && <Button size="small" onClick={() => this.onDeleteGroup(group)}>Delete group</Button>}
                     {!isMine && group.id !== noGroup && <Button size="small" title="Makes a group of your own, that you can change"
                         onClick={() => this.onCopyGroup(group)}>Copy to my groups</Button>}
                 </div>}
+            {form === 'share' && <ShareForm name={group.name} shared={pack(library, [group])}
+                hasDrafts={group.exercises.some(id => this.props.drafts[id] !== undefined)}/>}
             <ol>{group.exercises.map((id, i) => this.renderExercise(findExerciseById(library, id)!, group, i + 1))}</ol>
             {isMine && <>
                 {group.exercises.length === 0 && <p>Nothing here yet. Find exercises to add below, or save a new one in this group.</p>}

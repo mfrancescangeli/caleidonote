@@ -3,6 +3,8 @@ import { Button } from '@material-ui/core';
 import { FaChevronDown, FaChevronLeft, FaChevronRight } from 'react-icons/fa';
 import LibraryPanel from './LibraryPanel';
 import NameForm from './NameForm';
+import ImportDialog from './ImportDialog';
+import { fromHash, isShareHash, merge, readFile, Shared } from './share';
 import { addExercise, builtIn, changeDraft, changeLibrary, Drafts, findExerciseById, findGroup, groupsOf, isOwn, Library, loadDrafts, loadLibrary,
     newId, updateExercise } from './library';
 import { examples } from './savedPatterns';
@@ -22,7 +24,9 @@ type State =
     group: string | null,
     isOpen: boolean,        // the panel
     isNaming: boolean,
-    storageFailed: boolean
+    storageFailed: boolean,
+    panelGroup: string | null,      // where the panel opens
+    incoming: { shared: Shared | null, error: string | null } | null     // what somebody else has sent, until it is added or not
 };
 
 const newText = 'CDEG';
@@ -40,12 +44,15 @@ class LibraryBar extends React.Component<Props, State>
         super(props);
         const first = builtIn.exercises.find(({ text }) => text === examples[0].text)!;
         const library = loadLibrary();
-        this.state = { library, drafts: loadDrafts(), id: first.id, group: groupsOf(library, first.id)[0].id, isOpen: false, isNaming: false, storageFailed: false };
+        this.state = { library, drafts: loadDrafts(), id: first.id, group: groupsOf(library, first.id)[0].id, isOpen: false, isNaming: false, storageFailed: false,
+            panelGroup: null, incoming: null };
     }
 
     componentDidMount()
     {
         window.addEventListener('pagehide', this.keepDraft);
+        window.addEventListener('hashchange', this.readLink);
+        this.readLink();
         const draft = this.state.drafts[this.state.id];
         if (draft !== undefined)
         {
@@ -66,6 +73,43 @@ class LibraryBar extends React.Component<Props, State>
     {
         window.clearTimeout(this.timer);
         window.removeEventListener('pagehide', this.keepDraft);
+        window.removeEventListener('hashchange', this.readLink);
+    }
+
+    private receive = (coming: Promise<Shared>) =>
+    {
+        coming.then(shared => this.setState({ incoming: { shared, error: null } }),
+            error => this.setState({ incoming: { shared: null, error: error.message } }));
+    }
+
+    private readLink = () =>
+    {
+        const { hash, pathname, search } = window.location;
+        if (isShareHash(hash))
+        {
+            // or it would ask again at every reload
+            window.history.replaceState(null, '', pathname + search);
+            this.receive(fromHash(hash));
+        }
+    }
+
+    private onFile = (file: File) => this.receive(readFile(file));
+
+    private onAdd = () =>
+    {
+        const { shared } = this.state.incoming!;
+        this.store(() =>
+        {
+            let groups: { id: string }[] = [];
+            const library = changeLibrary(library =>
+            {
+                const merged = merge(library, shared!);
+                groups = merged.groups;
+                return merged.library;
+            });
+            return { library, isOpen: true, panelGroup: groups.length === 1 ? groups[0].id : null };
+        });
+        this.setState({ incoming: null });
     }
 
     private savedText = (id = this.state.id): string =>
@@ -158,7 +202,7 @@ class LibraryBar extends React.Component<Props, State>
 
     render()
     {
-        const { library, drafts, id, isOpen, isNaming, storageFailed } = this.state;
+        const { library, drafts, id, isOpen, isNaming, storageFailed, panelGroup, incoming } = this.state;
         const { canSave } = this.props;
         const exercise = findExerciseById(library, id);
         const isMine = isOwn(library.exercises, id);
@@ -177,7 +221,7 @@ class LibraryBar extends React.Component<Props, State>
             <div className="library">
                 <div className="libraryBar">
                     <button type="button" className="libraryTitle" ref={this.title} aria-haspopup="dialog" aria-expanded={isOpen}
-                        onClick={() => this.setState({ isOpen: !isOpen })}>
+                        onClick={() => this.setState({ isOpen: !isOpen, panelGroup: null })}>
                         <span>
                             <small>{place >= 0 ? `${group!.name}, ${place + 1} of ${group!.exercises.length}` : 'Library'}</small>
                             <b>{exercise ? exercise.name : 'New exercise'}</b>{isEdited && <em>{exercise ? ' edited' : ' not saved'}</em>}
@@ -200,7 +244,9 @@ class LibraryBar extends React.Component<Props, State>
                         : library.exercises.some(e => e.name === name) ? 'You already have an exercise with this name' : null}
                     onDone={this.onSaveNew} onCancel={() => this.setState({ isNaming: false })}/>}
                 {storageFailed && <p role="alert">This browser did not allow the change to be stored</p>}
-                {isOpen && <LibraryPanel library={library} drafts={drafts} current={id} onOpen={this.open} onNew={this.onNew}
+                {incoming && <ImportDialog library={library} shared={incoming.shared} error={incoming.error} onAdd={this.onAdd}
+                    onClose={() => this.setState({ incoming: null })}/>}
+                {isOpen && !incoming && <LibraryPanel initialGroup={panelGroup} onFile={this.onFile} library={library} drafts={drafts} current={id} onOpen={this.open} onNew={this.onNew}
                     onDiscard={this.onDiscard} onChange={this.onChange} onClose={this.close}/>}
             </div>
         );

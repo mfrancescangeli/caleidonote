@@ -78,7 +78,7 @@ export function createReader({ groups, signature }: Above = nothingAbove): (item
     };
 }
 
-const createDefaultWorker = () => new Worker(`${process.env.PUBLIC_URL}/scriptWorker.js?v=7`);
+const createDefaultWorker = () => new Worker(`${process.env.PUBLIC_URL}/scriptWorker.js?v=8`);
 
 // Runs a script in a worker, and keeps some music ready so that the score never has to wait
 export class ScriptRunner

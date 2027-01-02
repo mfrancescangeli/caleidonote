@@ -187,6 +187,85 @@
     background: var(--panel);
     box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
 }
+.importBackdrop
+{
+    background: rgba(0, 0, 0, 0.6);
+    z-index: 11;
+}
+.importDialog
+{
+    position: fixed;
+    z-index: 12;
+    top: 50%;
+    left: 50%;
+    max-width: calc(100% - 32px);
+    max-height: 85vh;
+    margin: 0;
+    transform: translate(-50%, -50%);
+}
+.importDialog h3
+{
+    margin: 4px 0 8px;
+    font-size: 20px;
+    font-weight: 600;
+}
+.importDialog summary
+{
+    padding: 10px 0;
+    cursor: pointer;
+}
+.importDialog summary small
+{
+    margin-left: 12px;
+    color: var(--quiet);
+    font-size: 13px;
+}
+.importDialog pre
+{
+    margin: 0 0 10px;
+    padding: 10px;
+    border-radius: 4px;
+    background: #151418;
+    font-size: 14px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.library .codeWarning
+{
+    padding: 10px 12px;
+    border: 1px solid var(--accent);
+    border-radius: 4px;
+    color: inherit;
+}
+.importButtons
+{
+    position: sticky;
+    bottom: -16px;
+    margin: 0 -16px -16px;
+    padding: 10px 16px;
+    background: var(--panel);
+}
+.importButtons button
+{
+    margin-right: 8px;
+}
+.shareForm > div
+{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-top: 8px;
+}
+.shareForm input
+{
+    flex: 1 1 200px;
+    min-width: 0;
+    margin: 0 8px 6px 0;
+}
+.shareForm button
+{
+    margin: 0 8px 6px 0;
+}
 .libraryTop
 {
     display: flex;
@@ -314,10 +393,20 @@
         bottom: 0;
         width: auto;
         right: 0;
+        max-width: none;
         max-height: none;
         margin: 0;
         border: 0;
         border-radius: 0;
+    }
+    .importDialog
+    {
+        left: 0;
+        transform: none;
+    }
+    .importButtons
+    {
+        margin-bottom: 0;
     }
 }
 

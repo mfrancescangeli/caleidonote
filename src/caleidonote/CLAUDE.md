@@ -54,6 +54,7 @@ than the time that the device takes to make them heard (`latency`).
 | `insertSnippet.ts` | Where a clicked example goes in the pattern text |
 | `library.ts` | Exercises with a fixed id, and groups of them in order, in `localStorage`; the built-in ones; drafts of what was not saved; search |
 | `LibraryBar.tsx`, `LibraryPanel.tsx`, `NameForm.tsx` | What is open, previous and next, and saving, at the top of the page; the panel with the groups and the search |
+| `share.ts`, `ShareForm.tsx`, `ImportDialog.tsx` | Groups in a link (all of the data is after `#share=`) or a file; what comes from others is checked, shown and only then added, without changing anything that is there |
 | `savedPatterns.ts` | The built-in exercises (the first of `examples` is the default), and what was saved before there were groups |
 | `Generator.tsx` | `Generator` interface, which feeds Symbols to the painter |
 | `PatternGenerator.tsx` | Implements it for a parsed pattern, or anything that gives `Repetition`s: beams, ties, tuplets, spacing |

@@ -94,6 +94,9 @@ Tuplets are never split, and `fillBar` only puts them where they are readable.
     code -> public/scriptWorker.js -> ScriptRunner -> writeBar or parsePattern -> generatePattern
                   (in a worker)          (in the page)              -> PatternGenerator -> ...
 
+Scripts can come from other people, so before one is loaded the worker removes the network and the browser's storage (`lock`).
+`import()` cannot be removed, so the app also asks before adding shared exercises with code.
+
 The worker runs the script and sends plain data, so a loop that never ends can be stopped without
 freezing the page. `ScriptRunner` keeps about 200 bars ready, since the painter cannot wait: if
 nothing is ready it tries again at the next frame.
