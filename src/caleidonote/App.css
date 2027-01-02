@@ -11,26 +11,314 @@
         "DejaVu Sans Mono", monospace;
 }
 
-/* the loader, on one line if there is room */
+/* what is being practised, and the way to everything else */
 .library
+{
+    position: relative;
+    margin-bottom: 14px;
+}
+.libraryBar
 {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
-    margin-bottom: 20px;
+    align-items: center;
 }
-.library .libraryField
+.libraryTitle
 {
-    flex: 1 1 160px;
-    max-width: 300px;
-    margin-right: 16px;
+    flex: 0 1 460px;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    margin-right: 8px;
+    padding: 7px 14px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--panel);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
 }
-.library .libraryLoad
+.libraryTitle > span
 {
-    flex: 2 1 240px;
-    max-width: 460px;
-    margin-right: auto;
-    padding-right: 24px;
+    flex: 1;
+    min-width: 0;
+}
+.libraryTitle b
+{
+    font-weight: 600;
+}
+.libraryTitle small
+{
+    display: block;
+    color: var(--quiet);
+    font-size: 13px;
+}
+.libraryTitle em
+{
+    color: var(--accent);
+    font-size: 14px;
+    font-style: normal;
+}
+.libraryTitle svg
+{
+    flex: none;
+    margin-left: 12px;
+    color: var(--quiet);
+}
+.libraryTitle:hover, .libraryPanel input:focus, .libraryPanel select:focus, .nameForm input:focus, .nameForm select:focus
+{
+    border-color: var(--accent);
+}
+.iconButton
+{
+    flex: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--quiet);
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+}
+.iconButton:hover:enabled
+{
+    color: #f1ece2;
+    background: var(--line);
+}
+.iconButton:disabled
+{
+    opacity: 0.35;
+    cursor: default;
+}
+.iconButton:focus-visible, .libraryTitle:focus-visible, .libraryItem:focus-visible
+{
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+.librarySteps
+{
+    display: flex;
+    margin-right: 12px;
+}
+.libraryEdits button, .libraryButtons button
+{
+    margin-right: 8px;
+}
+.library p
+{
+    margin: 8px 0;
+    color: var(--quiet);
+    font-size: 14px;
+}
+.library [role="alert"]
+{
+    color: var(--wrong);
+    font-size: 14px;
+}
+.library input, .library select
+{
+    box-sizing: border-box;
+    min-height: 40px;
+    padding: 6px 10px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    outline: none;
+    background: #151418;
+    color: inherit;
+    /* a phone zooms in on smaller ones */
+    font: inherit;
+    font-size: 16px;
+}
+.library input[type="search"]
+{
+    width: 100%;
+}
+.nameForm
+{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin: 8px 0;
+}
+.nameForm label
+{
+    margin: 0 12px 6px 0;
+    color: var(--quiet);
+}
+.nameForm input, .nameForm select
+{
+    margin-left: 6px;
+    max-width: 60vw;
+    color: #f1ece2;
+}
+.nameForm button
+{
+    margin: 0 8px 6px 0;
+}
+.libraryBackdrop
+{
+    position: fixed;
+    z-index: 9;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+}
+.libraryPanel
+{
+    position: absolute;
+    z-index: 10;
+    top: 100%;
+    left: 0;
+    box-sizing: border-box;
+    width: 620px;
+    max-width: 100%;
+    max-height: 75vh;
+    margin-top: 6px;
+    padding: 12px 16px 16px;
+    overflow-y: auto;
+    outline: none;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--panel);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+}
+.libraryTop
+{
+    display: flex;
+    align-items: center;
+    margin-bottom: 8px;
+}
+.libraryTop h3
+{
+    flex: 1;
+    min-width: 0;
+    margin: 0 8px;
+    font-size: 18px;
+    font-weight: 600;
+}
+.libraryPanel h4
+{
+    margin: 14px 0 4px;
+    color: var(--quiet);
+    font-size: 14px;
+    font-weight: 600;
+}
+.libraryPanel ul, .libraryPanel ol
+{
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.libraryPanel li
+{
+    border-top: 1px solid var(--line);
+}
+.libraryPanel ol
+{
+    margin: 8px 0 12px;
+}
+.libraryRow
+{
+    display: flex;
+    align-items: center;
+}
+.libraryItem
+{
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    padding: 6px 8px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.libraryItem:hover
+{
+    background: var(--line);
+}
+.libraryItem[aria-current]
+{
+    color: var(--accent);
+}
+.libraryItem svg
+{
+    flex: none;
+    color: var(--quiet);
+    font-size: 14px;
+}
+.libraryItem > span, .libraryItem > i
+{
+    margin-right: 12px;
+}
+.libraryItem svg + span
+{
+    margin-left: 12px;
+}
+.libraryItem i
+{
+    min-width: 14px;
+    color: var(--quiet);
+    font-style: normal;
+}
+.libraryItem small
+{
+    margin-left: auto;
+    color: var(--quiet);
+    font-size: 13px;
+    text-align: right;
+}
+.libraryItem small + svg
+{
+    margin-left: 10px;
+}
+.libraryActions
+{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 0 0 8px;
+    color: var(--quiet);
+    font-size: 14px;
+}
+@media (max-width: 600px)
+{
+    .libraryTitle
+    {
+        flex: 1 1 200px;
+    }
+    .librarySteps
+    {
+        margin-right: 0;
+    }
+    .libraryEdits
+    {
+        flex-basis: 100%;
+        margin-top: 8px;
+    }
+    /* all of the screen */
+    .libraryPanel
+    {
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        width: auto;
+        right: 0;
+        max-height: none;
+        margin: 0;
+        border: 0;
+        border-radius: 0;
+    }
 }
 
 .controls

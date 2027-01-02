@@ -52,8 +52,9 @@ than the time that the device takes to make them heard (`latency`).
 | `theme.ts`, `App.css` | Colours: the score is drawn with the ones in `theme.ts` |
 | `exercise.ts`, `ExercisePanel.tsx` | `exercise({ rhythm: 3, ... })` in the code: music from a few difficulty numbers, with sliders that change them in the text. Levels are lists in `exercise.ts`, which also has the code of it, sent to the worker |
 | `insertSnippet.ts` | Where a clicked example goes in the pattern text |
-| `PatternLibrary.tsx` | Load, save and delete controls, at the top of the page |
-| `savedPatterns.ts` | Built-in examples (the first is the default) and saved patterns, in `localStorage` |
+| `library.ts` | Exercises with a fixed id, and groups of them in order, in `localStorage`; the built-in ones; drafts of what was not saved; search |
+| `LibraryBar.tsx`, `LibraryPanel.tsx`, `NameForm.tsx` | What is open, previous and next, and saving, at the top of the page; the panel with the groups and the search |
+| `savedPatterns.ts` | The built-in exercises (the first of `examples` is the default), and what was saved before there were groups |
 | `Generator.tsx` | `Generator` interface, which feeds Symbols to the painter |
 | `PatternGenerator.tsx` | Implements it for a parsed pattern, or anything that gives `Repetition`s: beams, ties, tuplets, spacing |
 | `script/`, `public/scriptWorker.js` | The code, in JavaScript, that chooses or makes up music. See `script/README.md` |

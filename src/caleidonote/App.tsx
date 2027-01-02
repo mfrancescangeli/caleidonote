@@ -7,7 +7,7 @@ import './App.css';
 import { FaPlay, FaPause } from 'react-icons/fa';
 import PatternGenerator, { patternSource, Source } from './PatternGenerator';
 import { addBars } from './addBars';
-import PatternLibrary from './PatternLibrary';
+import LibraryBar from './LibraryBar';
 import Cheatsheet from './Cheatsheet';
 import CodeEditor from './CodeEditor';
 import ExercisePanel from './ExercisePanel';
@@ -24,7 +24,7 @@ import { maxTempo, minTempo, PracticeKey, practiceKeys, PracticeSettings, readPr
 import Pin, { Changes } from './Pin';
 import { theme } from './theme';
 import { Edit, insertSnippet, Snippet } from './insertSnippet';
-import { examples, NamedPattern } from './savedPatterns';
+import { examples } from './savedPatterns';
 import { cheatsheet, codeCheatsheet } from './syntaxExamples';
 import ScriptRunner, { ScriptError } from './script/ScriptRunner';
 import { ParseError } from './pattern/types';
@@ -171,9 +171,20 @@ class App extends React.Component<{},AppState>
         this.playText(text);
     }
 
-    private onLoad = ({ text }: NamedPattern) =>
+    private onLoad = (text: string) =>
     {
         this.open(text);
+        this.startSound(text);
+    }
+
+    // Browsers want a click or a key for it, so if the text turns something on, that has to be used
+    private startSound = (text: string) =>
+    {
+        const { metronome, playNotes, playChords } = { ...this.state.own, ...readPracticeSettings(splitPiece(text).head).values };
+        if (metronome || playNotes || playChords)
+        {
+            this.sound.start();
+        }
     }
 
     // Where its exercise is in the whole text
@@ -219,6 +230,7 @@ class App extends React.Component<{},AppState>
     private onTextChange = (text: string) =>
     {
         this.readPins(text);
+        this.startSound(text);
         this.setState({ text });
         window.clearTimeout(this.typing);
         const result = readPiece(text);
@@ -295,6 +307,7 @@ class App extends React.Component<{},AppState>
 
     private onTogglePlay = () =>
     {
+        this.startSound(this.state.text);
         const { bars, roundStatus } = this.state;
         if (bars !== null && roundStatus && roundStatus.isOver)
         {
@@ -496,11 +509,7 @@ class App extends React.Component<{},AppState>
             </span>;
         return (
             <MuiThemeProvider theme={theme}>
-                <PatternLibrary
-                    text={text}
-                    canSave={textError === null}
-                    onLoad={this.onLoad}
-                />
+                <LibraryBar text={text} canSave={textError === null} onLoad={this.onLoad}/>
                 <div className="controls">
                     <Button variant="contained" color="primary" onClick={this.onTogglePlay} aria-label={this.state.playing?"Pause":"Play"}>{this.state.playing?<FaPause/>:<FaPlay/>}</Button>
                     <SimpleSlider name="Speed" min={minTempo} max={maxTempo} step={1} value={tempo} shown={`${tempo} BPM`} onChange={this.onBpmChange}/>

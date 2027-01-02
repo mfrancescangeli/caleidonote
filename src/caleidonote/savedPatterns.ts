@@ -41,13 +41,79 @@ const exercise = (name: string, rhythm: number, notes: number, keys: number, ran
 
 export const exerciseExamples: NamedPattern[] =
 [
-    exercise('1. First notes', 1, 1, 1, 1),
-    exercise('2. Quavers in easy keys', 2, 1, 2, 2),
-    exercise('3. Small leaps in three', 2, 2, 3, 3, 3),
-    exercise('4. Dotted rhythms and chord notes', 3, 3, 3, 3),
-    exercise('5. ii-V-I with approach notes', 3, 4, 4, 3),
-    exercise('6. Semiquavers and triplets', 4, 4, 4, 4),
-    exercise('7. Everything at once', 5, 5, 5, 5),
+    exercise('First notes', 1, 1, 1, 1),
+    exercise('Quavers in easy keys', 2, 1, 2, 2),
+    exercise('Small leaps in three', 2, 2, 3, 3, 3),
+    exercise('Dotted rhythms and chord notes', 3, 3, 3, 3),
+    exercise('ii-V-I with approach notes', 3, 4, 4, 3),
+    exercise('Semiquavers and triplets', 4, 4, 4, 4),
+    exercise('Everything at once', 5, 5, 5, 5),
+];
+
+// From easy to hard, as an example of how to study something
+export const diminishedExamples: NamedPattern[] =
+[
+    {
+        name: 'Up and down, slowly',
+        text: [
+            '% a whole tone, then a semitone, and so on',
+            'tempo: 60',
+            'metronome: on',
+            '',
+            '"Cdim7" C2D _EF _G_A AB | cB A_A _GF _ED |',
+        ].join('\n')
+    },
+    {
+        name: 'In all keys',
+        text: [
+            'tempo: 60',
+            'metronome: on',
+            'key: chromatic shuffle',
+            '',
+            '"Cdim7" C2D _EF _G_A AB | cB A_A _GF _ED |',
+        ].join('\n')
+    },
+    {
+        name: 'In minor thirds',
+        text: [
+            'tempo: 70',
+            'metronome: on',
+            'key: chromatic shuffle',
+            '',
+            '"Cdim7" C2_E DF _E_G F_A | _GA _AB Ac Bd |',
+        ].join('\n')
+    },
+    {
+        name: 'Groups of four, with swing',
+        text: [
+            'tempo: 90',
+            'swing: medium',
+            'metronome: on',
+            'clicks: 2 and 4',
+            'key: chromatic shuffle',
+            '',
+            '"Cdim7" C2D _EC D_E FD | _EF _G_E F_G _AF |',
+        ].join('\n')
+    },
+    {
+        name: 'Made up on G7, into C',
+        text: [
+            'tempo: 90',
+            'swing: medium',
+            'metronome: on',
+            'clicks: 2 and 4',
+            'play chords: on',
+            'key: chromatic shuffle',
+            '',
+            '% on a dominant chord it starts with a semitone',
+            'scale = G, _A, _B, B, _D D E F G _A _B B _d d',
+            'home = "Cmaj7" E8 G |',
+            '---',
+            "const rhythms = { 'x2x': 5, 'x4': 1, '(3x2xx': 1 };",
+            "bar(fillBar(rhythms), walk(scale, 2), { chord: 'G7' });",
+            'play(home);',
+        ].join('\n')
+    },
 ];
 
 // with a part in code. Most of them use the music above it, each in a different way
@@ -188,6 +254,7 @@ function fromOldKind({ name, text, kind }: NamedPattern & { kind?: string }): Na
     };
 }
 
+// What was saved before there were groups. Nothing is saved there any more: see library.ts
 export function loadPatterns(): NamedPattern[]
 {
     try
@@ -202,22 +269,3 @@ export function loadPatterns(): NamedPattern[]
     }
 }
 
-// Both read the list again first, since another tab may have changed it.
-// They return the new list, and throw if the browser refuses to store it.
-
-export function savePattern(pattern: NamedPattern): NamedPattern[]
-{
-    return store(loadPatterns().filter(p => p.name !== pattern.name).concat(pattern));
-}
-
-export function deletePattern(name: string): NamedPattern[]
-{
-    return store(loadPatterns().filter(p => p.name !== name));
-}
-
-function store(patterns: NamedPattern[]): NamedPattern[]
-{
-    const sorted = patterns.sort((a, b) => a.name.localeCompare(b.name));
-    window.localStorage.setItem(storageKey, JSON.stringify(sorted));
-    return sorted;
-}

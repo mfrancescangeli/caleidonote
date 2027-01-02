@@ -1,4 +1,6 @@
-import { deletePattern, examples, loadPatterns, savePattern } from './savedPatterns';
+import { diminishedExamples, examples, loadPatterns } from './savedPatterns';
+import { readPiece } from './piece';
+import { pieceRepetitions } from './script/runForTests';
 import { parsePattern } from './pattern/parsePattern';
 
 beforeEach(() => window.localStorage.clear());
@@ -6,16 +8,8 @@ beforeEach(() => window.localStorage.clear());
 it('has valid examples', () =>
 {
     examples.forEach(({ text }) => expect(parsePattern(text)).toMatchObject({ ok: true }));
-});
-
-it('saves, replaces and deletes by name', () =>
-{
-    savePattern({ name: 'b', text: 'C' });
-    savePattern({ name: 'a', text: 'D' });
-    savePattern({ name: 'b', text: 'E' });
-    expect(loadPatterns()).toEqual([{ name: 'a', text: 'D' }, { name: 'b', text: 'E' }]);
-    deletePattern('a');
-    expect(loadPatterns()).toEqual([{ name: 'b', text: 'E' }]);
+    diminishedExamples.forEach(({ text }) => expect(readPiece(text)).toMatchObject({ ok: true }));
+    expect(pieceRepetitions(diminishedExamples[4].text).length).toBeGreaterThanOrEqual(100);
 });
 
 it('ignores damaged storage', () =>
