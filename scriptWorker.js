@@ -922,6 +922,21 @@
         scope.postMessage(message);
     }
 
+    // Scripts can come from somebody else. They only have to make music, so they do not get the network or what the browser stores
+    const notForScripts = ['fetch', 'XMLHttpRequest', 'WebSocket', 'WebSocketStream', 'WebTransport', 'EventSource', 'importScripts',
+        'Worker', 'SharedWorker', 'BroadcastChannel', 'indexedDB', 'caches', 'cookieStore', 'RTCPeerConnection'];
+    function lock()
+    {
+        notForScripts.filter(name => name in scope).forEach(name =>
+        {
+            for (let owner = scope; owner; owner = Object.getPrototypeOf(owner))
+            {
+                delete owner[name];
+            }
+            Object.defineProperty(scope, name, { value: undefined });
+        });
+    }
+
     Object.assign(scope, api);
     scope.onmessage = ({ data }) =>
     {
@@ -931,7 +946,9 @@
             const names = Object.keys(api);
             playExercise = new Function(...names, data.library)(...names.map(name => api[name]));
             // Defines userScript. A mistake in the syntax is not caught here: the page gets it, with its line
-            scope.importScripts(scriptUrl);
+            const load = scope.importScripts.bind(scope);
+            lock();
+            load(scriptUrl);
         }
         sendMusic();
     };
