@@ -272,7 +272,17 @@
     align-items: center;
     margin-bottom: 8px;
 }
-.libraryTop h3
+.libraryHeading
+{
+    display: flex;
+    align-items: center;
+    margin-bottom: 6px;
+}
+.libraryHeading svg
+{
+    margin-right: 8px;
+}
+.libraryHeading h3
 {
     flex: 1;
     min-width: 0;

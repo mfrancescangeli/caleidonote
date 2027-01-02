@@ -221,7 +221,7 @@ class LibraryBar extends React.Component<Props, State>
             <div className="library">
                 <div className="libraryBar">
                     <button type="button" className="libraryTitle" ref={this.title} aria-haspopup="dialog" aria-expanded={isOpen}
-                        onClick={() => this.setState({ isOpen: !isOpen, panelGroup: null })}>
+                        onClick={() => this.setState({ isOpen: !isOpen, panelGroup: place >= 0 ? group!.id : null })}>
                         <span>
                             <small>{place >= 0 ? `${group!.name}, ${place + 1} of ${group!.exercises.length}` : 'Library'}</small>
                             <b>{exercise ? exercise.name : 'New exercise'}</b>{isEdited && <em>{exercise ? ' edited' : ' not saved'}</em>}

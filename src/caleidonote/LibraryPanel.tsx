@@ -58,12 +58,13 @@ class LibraryPanel extends React.Component<Props, State>
     {
         // on a phone the search would open the keyboard, over the list
         const panel = this.panel.current!;
-        (window.innerWidth > 600 && this.state.group === null ? panel.querySelector('input')! : panel).focus();
+        const current = this.state.group === null ? null : panel.querySelector<HTMLElement>('ol [aria-current]');
+        (current || (window.innerWidth > 600 && this.state.group === null ? panel.querySelector('input')! : panel)).focus();
     }
 
     private show = (group: string | null) =>
     {
-        this.setState({ group, adding: '', menu: null, form: null });
+        this.setState({ group, query: '', adding: '', menu: null, form: null });
         this.panel.current!.scrollTop = 0;
         this.panel.current!.focus();
     }
@@ -194,74 +195,72 @@ class LibraryPanel extends React.Component<Props, State>
             </button>
         </li>;
 
+    private renderFound = () =>
+    {
+        const { query } = this.state;
+        const { groups, exercises } = search(this.props.library, query);
+        return <>
+            {groups.length > 0 && <><h4>Groups</h4><ul>{groups.map(this.renderGroup)}</ul></>}
+            {exercises.length > 0 && <><h4>Exercises</h4>
+                <ul>{exercises.slice(0, mostFound).map(e => this.renderExercise(e, null))}</ul></>}
+            {exercises.length > mostFound && <p>And {exercises.length - mostFound} more. Add a word to find less.</p>}
+            {groups.length + exercises.length === 0 && <p>Nothing found for “{query.trim()}”</p>}
+        </>;
+    }
+
     private renderAll = () =>
     {
         const { library, drafts, onOpen, onNew, onDiscard } = this.props;
-        const { query, form } = this.state;
-        const isSearching = query.trim() !== '';
-        const found = isSearching ? search(library, query) : null;
+        const { form } = this.state;
         const alone = withoutGroup(library);
         const draftIds = Object.keys(drafts);
         return <>
-            <div className="libraryTop">
-                <input type="search" placeholder="Search groups and exercises" aria-label="Search groups and exercises" value={query}
-                    onChange={event => this.setState({ query: event.target.value, menu: null })}/>
-                <button type="button" className="iconButton" aria-label="Close" onClick={this.props.onClose}><FaTimes/></button>
-            </div>
-            {found ? <>
-                {found.groups.length > 0 && <><h4>Groups</h4><ul>{found.groups.map(this.renderGroup)}</ul></>}
-                {found.exercises.length > 0 && <><h4>Exercises</h4>
-                    <ul>{found.exercises.slice(0, mostFound).map(e => this.renderExercise(e, null))}</ul></>}
-                {found.exercises.length > mostFound && <p>And {found.exercises.length - mostFound} more. Add a word to find less.</p>}
-                {found.groups.length + found.exercises.length === 0 && <p>Nothing found for “{query.trim()}”</p>}
-            </> : <>
-                {form === 'newGroup'
-                    ? <NameForm label="Group name" action="Create" check={this.checkGroupName} onDone={this.onNewGroup} onCancel={() => this.setState({ form: null })}/>
-                    : <div className="libraryButtons">
-                        <Button color="primary" size="small" onClick={onNew}>New exercise</Button>
-                        <Button color="primary" size="small" onClick={() => this.setState({ form: 'newGroup' })}>New group</Button>
-                        <Button color="primary" size="small" onClick={() => this.file.current!.click()}>Add from a file</Button>
-                        <input ref={this.file} type="file" accept=".json,application/json" hidden aria-label="File to add" onChange={event =>
-                        {
-                            const file = event.target.files && event.target.files[0];
-                            // the same one can be chosen again
-                            file && this.props.onFile(file);
-                            event.target.value = '';
-                        }}/>
-                    </div>}
-                {draftIds.length > 0 && <><h4>Not saved yet</h4><ul>{draftIds.map(id =>
-                {
-                    const exercise = findExerciseById(library, id);
-                    const name = exercise ? exercise.name : 'New exercise';
-                    const groups = groupsOf(library, id);
-                    return <li key={id}><div className="libraryRow">
-                        <button type="button" className="libraryItem" aria-current={id === this.props.current || undefined}
-                            onClick={() => onOpen(id, groups.length > 0 ? groups[0].id : null)}>
-                            <span>{name}</span><small>{exercise ? 'edited' : drafts[id].replace(/\s+/g, ' ').slice(0, 24)}</small>
-                        </button>
-                        <Button size="small" aria-label={`Discard the changes to ${name}`} onClick={() =>
-                        {
-                            if (window.confirm(exercise ? `Discard your changes to "${name}"?` : 'Discard this new exercise?'))
-                            {
-                                onDiscard(id);
-                            }
-                        }}>Discard</Button>
-                    </div></li>;
-                })}</ul></>}
-                <h4>My groups</h4>
-                {library.groups.length + alone.length > 0
-                    ? <ul>
-                        {library.groups.map(this.renderGroup)}
-                        {alone.length > 0 && this.renderGroup({ id: noGroup, name: 'Not in a group', exercises: alone.map(({ id }) => id) })}
-                    </ul>
-                    : <p>Your own exercises and groups will be here.</p>}
-                {library.exercises.length > 0 && <div className="libraryButtons">
-                    <Button size="small" title="To keep a copy, or to have them on another device"
-                        onClick={() => saveFile('My exercises', pack(library, library.groups, library.exercises))}>Save all to a file</Button>
+            {form === 'newGroup'
+                ? <NameForm label="Group name" action="Create" check={this.checkGroupName} onDone={this.onNewGroup} onCancel={() => this.setState({ form: null })}/>
+                : <div className="libraryButtons">
+                    <Button color="primary" size="small" onClick={onNew}>New exercise</Button>
+                    <Button color="primary" size="small" onClick={() => this.setState({ form: 'newGroup' })}>New group</Button>
+                    <Button color="primary" size="small" onClick={() => this.file.current!.click()}>Add from a file</Button>
+                    <input ref={this.file} type="file" accept=".json,application/json" hidden aria-label="File to add" onChange={event =>
+                    {
+                        const file = event.target.files && event.target.files[0];
+                        // the same one can be chosen again
+                        file && this.props.onFile(file);
+                        event.target.value = '';
+                    }}/>
                 </div>}
-                <h4>Built in</h4>
-                <ul>{findBuiltIn(library).map(this.renderGroup)}</ul>
-            </>}
+            {draftIds.length > 0 && <><h4>Not saved yet</h4><ul>{draftIds.map(id =>
+            {
+                const exercise = findExerciseById(library, id);
+                const name = exercise ? exercise.name : 'New exercise';
+                const groups = groupsOf(library, id);
+                return <li key={id}><div className="libraryRow">
+                    <button type="button" className="libraryItem" aria-current={id === this.props.current || undefined}
+                        onClick={() => onOpen(id, groups.length > 0 ? groups[0].id : null)}>
+                        <span>{name}</span><small>{exercise ? 'edited' : drafts[id].replace(/\s+/g, ' ').slice(0, 24)}</small>
+                    </button>
+                    <Button size="small" aria-label={`Discard the changes to ${name}`} onClick={() =>
+                    {
+                        if (window.confirm(exercise ? `Discard your changes to "${name}"?` : 'Discard this new exercise?'))
+                        {
+                            onDiscard(id);
+                        }
+                    }}>Discard</Button>
+                </div></li>;
+            })}</ul></>}
+            <h4>My groups</h4>
+            {library.groups.length + alone.length > 0
+                ? <ul>
+                    {library.groups.map(this.renderGroup)}
+                    {alone.length > 0 && this.renderGroup({ id: noGroup, name: 'Not in a group', exercises: alone.map(({ id }) => id) })}
+                </ul>
+                : <p>Your own exercises and groups will be here.</p>}
+            {library.exercises.length > 0 && <div className="libraryButtons">
+                <Button size="small" title="To keep a copy, or to have them on another device"
+                    onClick={() => saveFile('My exercises', pack(library, library.groups, library.exercises))}>Save all to a file</Button>
+            </div>}
+            <h4>Built in</h4>
+            <ul>{findBuiltIn(library).map(this.renderGroup)}</ul>
         </>;
     }
 
@@ -272,10 +271,9 @@ class LibraryPanel extends React.Component<Props, State>
         const isMine = isOwn(library.groups, group.id);
         const found = adding.trim() ? search(library, adding).exercises.filter(({ id }) => !group.exercises.includes(id)).slice(0, 8) : [];
         return <>
-            <div className="libraryTop">
-                <button type="button" className="iconButton" aria-label="Back to all groups" onClick={() => this.show(null)}><FaArrowLeft/></button>
+            <div className="libraryHeading">
                 <h3>{group.name}</h3>
-                <button type="button" className="iconButton" aria-label="Close" onClick={this.props.onClose}><FaTimes/></button>
+                <Button color="primary" size="small" onClick={() => this.show(null)}><FaArrowLeft/>All groups</Button>
             </div>
             {form === 'renameGroup'
                 ? <NameForm label="Group name" name={group.name} action="Rename" check={this.checkGroupName} onCancel={() => this.setState({ form: null })}
@@ -313,13 +311,19 @@ class LibraryPanel extends React.Component<Props, State>
     render()
     {
         const { library } = this.props;
+        const { query } = this.state;
         const shown = this.state.group === noGroup
             ? { id: noGroup, name: 'Not in a group', exercises: withoutGroup(library).map(({ id }) => id) }
             : findGroup(library, this.state.group);
         return <>
             <div className="libraryBackdrop" onClick={this.props.onClose}/>
             <div className="libraryPanel" role="dialog" aria-label="Library" tabIndex={-1} ref={this.panel} onKeyDown={this.onKeyDown}>
-                {shown ? this.renderOne(shown) : this.renderAll()}
+                <div className="libraryTop">
+                    <input type="search" placeholder="Search all groups and exercises" aria-label="Search all groups and exercises" value={query}
+                        onChange={event => this.setState({ query: event.target.value, menu: null, form: null })}/>
+                    <button type="button" className="iconButton" aria-label="Close" onClick={this.props.onClose}><FaTimes/></button>
+                </div>
+                {query.trim() ? this.renderFound() : shown ? this.renderOne(shown) : this.renderAll()}
             </div>
         </>;
     }
