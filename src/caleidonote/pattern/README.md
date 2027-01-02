@@ -65,9 +65,9 @@ by `practiceSettings.ts` and not by the parser, and the pins next to the control
 |---|---|
 | `tempo:` | 20 to 240 |
 | `swing:` | `off` `light` `medium` `hard` |
-| `metronome:` `play notes:` `play chords:` `chords only:` | `on` `off` |
+| `metronome:` `play notes:` `play chords:` `chords only:` `practice:` | `on` `off` |
 | `clicks:` | `every beat` `2 and 4` |
-| `bars:` | in a round: `4` `8` `16` `32` |
+| `bars:` | to practise, after a countdown: `4` `8` `16` `32` |
 
 ## Bar lines
 

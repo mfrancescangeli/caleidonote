@@ -15,7 +15,7 @@ const highest = 38;
 
 const reasons: { [name: string]: string } =
 {
-    NotAllowedError: 'The microphone is blocked. Allow it for this page in the browser, then turn it on again',
+    NotAllowedError: 'The microphone is blocked. Allow it for this page in the browser, then try again',
     NotFoundError: 'No microphone found',
     NotReadableError: 'The microphone cannot be used: maybe another app has it',
 };

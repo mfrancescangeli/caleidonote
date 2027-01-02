@@ -4,7 +4,7 @@ import PainterNote from './PainterNote'
 import SimpleSlider from './SimpleSlider'
 import { Button, Checkbox, FormControlLabel, MuiThemeProvider } from '@material-ui/core'
 import './App.css';
-import { FaPlay, FaPause } from 'react-icons/fa';
+import { FaPlay, FaPause, FaRedoAlt } from 'react-icons/fa';
 import PatternGenerator, { patternSource, Source } from './PatternGenerator';
 import { addBars } from './addBars';
 import LibraryBar from './LibraryBar';
@@ -48,7 +48,8 @@ type AppState = {
     changed: Partial<PracticeSettings>,
     showOptions: boolean,
     options: Omit<Options, 'swing' | 'backbeats'>,
-    microphone: boolean,
+    checking: boolean | null,   // what the user plays. null: only while practising
+    microphone: boolean,        // on, or asked for
     isListening: boolean,       // the microphone is ready
     roundWaits: boolean,        // for the microphone
     listenAttempt: number,      // to ask for the microphone again
@@ -64,6 +65,9 @@ type AppState = {
 }
 
 
+// What counts now: the text decides before the user's own settings, and what was changed since before the text
+const settingsOf = ({ own, pinned, changed }: AppState): PracticeSettings => ({ ...own, ...pinned, ...changed });
+
 class App extends React.Component<{},AppState>
 {   
     private patternBox = React.createRef<HTMLTextAreaElement>();
@@ -72,6 +76,8 @@ class App extends React.Component<{},AppState>
     // the last one that could be played, and its text: see soundOf
     private piece: Piece | null = null;
     private playingSound = '';
+    // whether the music that is being prepared starts as soon as it is ready
+    private starts = false;
     private typing: number | undefined;
     private sound = new Sound();
     private judge = new Judge();
@@ -81,11 +87,12 @@ class App extends React.Component<{},AppState>
         super(props);
         this.state = 
         {
-            own: { tempo: 50, swing: 0, metronome: false, backbeats: false, playNotes: false, playChords: false, hideNotes: false, bars: 8 },
+            own: { tempo: 50, swing: 0, metronome: false, backbeats: false, playNotes: false, playChords: false, hideNotes: false, practice: false, bars: 8 },
             pinned: {},
             changed: {},
             showOptions: false,
             options: { instrument: 0, voice: 0, chordVoice: 0, volumes: normalVolumes, zoom: 1 },
+            checking: null,
             microphone: false,
             isListening: false,
             roundWaits: false,
@@ -104,8 +111,7 @@ class App extends React.Component<{},AppState>
 
     private clef = (): Clef => instruments[this.state.options.instrument].clef;
 
-    // What counts now: the text decides before the user's own settings, and what was changed since before the text
-    private settings = (): PracticeSettings => ({ ...this.state.own, ...this.state.pinned, ...this.state.changed });
+    private settings = (): PracticeSettings => settingsOf(this.state);
 
     componentDidMount()
     {
@@ -127,15 +133,22 @@ class App extends React.Component<{},AppState>
         }
     }
 
-    // bars: to play a round of it
-    private play = (piece: Piece, bars: number | null = null) =>
+    // In practice mode it gets ready for a round, and waits for Play. starts: not to wait for it, or to play even if it was paused
+    private play = (piece: Piece, starts = false) =>
     {
         this.stopScript();
         this.piece = piece;
+        this.starts = starts;
         this.setState({ scriptError: null, runCode: piece.code });
         const show = (source: Source) =>
-            this.setState({ painter: new PainterNote(new PatternGenerator(addBars(source), undefined, this.clef())),
-                bars, roundStatus: null, ...(bars === null ? {} : { playing: true }) } as AppState);
+        {
+            const painter = new PainterNote(new PatternGenerator(addBars(source), undefined, this.clef()));
+            this.setState(state =>
+            {
+                const { practice, bars } = settingsOf(state);
+                return { painter, bars: practice ? bars : null, roundStatus: null, playing: this.starts || (!practice && state.playing) };
+            });
+        };
         if (piece.code === null)
         {
             show(patternSource(piece.pattern));
@@ -148,20 +161,19 @@ class App extends React.Component<{},AppState>
     }
 
     // While the text has a mistake, the last good one keeps playing
-    private playText = (text: string) =>
+    private playText = (text: string, starts = false) =>
     {
         const result = readPiece(text);
         this.setState({ textError: result.ok ? null : result.error });
         if (result.ok)
         {
             this.playingSound = soundOf(text);
-            this.play(result.piece);
+            this.play(result.piece, starts);
         }
-    }
-
-    private run = () =>
-    {
-        this.playText(this.state.text);
+        else if (starts && this.piece)
+        {
+            this.play(this.piece, true);
+        }
     }
 
     private open = (text: string) =>
@@ -197,7 +209,7 @@ class App extends React.Component<{},AppState>
         return found && { ...found, start: codeStart + found.start, end: codeStart + found.end };
     }
 
-    // From the sliders. They change only its numbers, so it does not wait for Run
+    // From the sliders. They change only its numbers, so it does not wait for Replay
     private setExercise = (exercise: Exercise) =>
     {
         const found = this.foundExercise();
@@ -223,7 +235,7 @@ class App extends React.Component<{},AppState>
             const end = isAlone && text[found.end] === ';' ? found.end + 1 : found.end;
             // braces keep its names apart from the ones of the other code
             this.typeIn(box, { start: found.start, end, text: isAlone ? script : `{\n${script.replace(/^(?=.)/gm, '  ')}\n}` });
-            this.run();
+            this.playText(this.state.text);
         }
     }
 
@@ -243,7 +255,7 @@ class App extends React.Component<{},AppState>
         {
             this.playText(text);
         }
-        // Code does something at every letter, so it waits for Run. Music can play without it, if the code is the same,
+        // Code does something at every letter, so it waits for Replay. Music can play without it, if the code is the same,
         // and so can the numbers of an exercise
         else if (withoutExercise(result.piece.code) === withoutExercise(this.state.runCode || ''))
         {
@@ -307,15 +319,53 @@ class App extends React.Component<{},AppState>
 
     private onTogglePlay = () =>
     {
-        this.startSound(this.state.text);
-        const { bars, roundStatus } = this.state;
-        if (bars !== null && roundStatus && roundStatus.isOver)
+        const { playing, roundWaits, roundStatus, text, runCode } = this.state;
+        if (playing || roundWaits)
         {
-            // it goes on from there, without an end
-            this.setState({ bars: null, roundStatus: null, playing: true });
+            this.starts = false;
+            this.setState({ playing: false, roundWaits: false });
             return;
         }
-        this.setState({playing:!this.state.playing});
+        const { practice } = this.settings();
+        const isNewCode = (splitPiece(text).code || '') !== (runCode || '');
+        if (practice && (roundStatus ? roundStatus.isOver : isNewCode))
+        {
+            this.replay();
+            return;
+        }
+        this.startSound(text);
+        if (!this.waitForMicrophone())
+        {
+            this.starts = true;
+            this.setState({ playing: true });
+        }
+    }
+
+    // From the beginning, with all that was changed in the text
+    private replay = () =>
+    {
+        this.sound.start();
+        this.playText(this.state.text, !this.waitForMicrophone());
+    }
+
+    // In practice mode, whether it is needed and not ready: then the round starts when it is. See onListening
+    private waitForMicrophone = (): boolean =>
+    {
+        if (!this.settings().practice || !this.isChecking() || this.state.isListening)
+        {
+            return false;
+        }
+        this.sound.start();
+        this.turnOnMicrophone();
+        this.setState(({ listenAttempt }) => ({ roundWaits: true, playing: false, listenAttempt: listenAttempt + 1 }));
+        return true;
+    }
+
+    // While practising it is checked, unless the user does not want to
+    private isChecking = (): boolean =>
+    {
+        const { checking } = this.state;
+        return checking === null ? this.settings().practice : checking;
     }
 
     private onBpmChange = (event:any, value:number) => {
@@ -349,60 +399,65 @@ class App extends React.Component<{},AppState>
     };
 
     // In another clef. It starts from the beginning, but with the same music as before if there is a mistake in the text
-    private writeAgain = (bars: number | null = null) => {
+    private writeAgain = () => {
         if (this.piece)
         {
-            this.play(this.piece, bars);
+            this.play(this.piece);
         }
     }
 
-    // From the beginning of the music, after a count-in
-    private startRound = (bars: number) => {
-        this.sound.start();
-        this.writeAgain(bars);
-    }
-
-    private stopRound = () => {
-        this.setState({ bars: null, roundStatus: null, roundWaits: false, playing: false });
-    }
-
-    private onPracticeChange = ({ microphone, hideNotes, length }: Partial<Practice>) => {
-        if (microphone === false)
+    private turnOnMicrophone = () => {
+        if (!this.state.microphone)
         {
-            // a round is only for being judged
-            if (this.state.bars !== null || this.state.roundWaits)
-            {
-                this.stopRound();
-            }
-            this.setState({ isListening: false });
+            this.needMetronome();
+            this.setState({ microphone: true });
         }
-        if (microphone && this.state.pinned.metronome === undefined)
+    }
+
+    // Playing along needs one, and it can still be turned off
+    private needMetronome = () => {
+        if (this.state.pinned.metronome === undefined)
         {
-            // playing along needs one, and it can still be turned off
             this.onSoundChange({ metronome: true });
         }
-        if (microphone !== undefined)
-        {
-            this.setState({ microphone });
-        }
-        this.onSettingsChange({ ...(hideNotes === undefined ? {} : { hideNotes }), ...(length === undefined ? {} : { bars: length }) });
     }
 
-    // It turns on the microphone too, and waits for it
-    private onStartRound = () => {
-        const { microphone, isListening } = this.state;
-        if (isListening)
+    private onPracticeChange = ({ checking, length, ...change }: Partial<Practice>) => {
+        if (checking !== undefined)
         {
-            this.startRound(this.settings().bars);
-            return;
+            this.setState({ checking });
+            if (checking)
+            {
+                this.turnOnMicrophone();
+            }
+            else
+            {
+                // a round that was waiting for it can be started without it
+                this.setState({ microphone: false, isListening: false, roundWaits: false });
+            }
         }
-        // it can only be done during a click
-        this.sound.start();
-        if (!microphone)
+        if (change.practice)
         {
-            this.onPracticeChange({ microphone: true });
+            this.needMetronome();
         }
-        this.setState(({ listenAttempt }) => ({ roundWaits: true, listenAttempt: listenAttempt + 1 }));
+        this.onSettingsChange({ ...change, ...(length === undefined ? {} : { bars: length }) });
+    }
+
+    // The text can change these too, so this is not where the controls are
+    componentDidUpdate(prevProps: {}, prevState: AppState)
+    {
+        const { bars, roundStatus, playing, roundWaits, checking } = this.state;
+        const [before, now] = [settingsOf(prevState), settingsOf(this.state)];
+        if (before.practice && !now.practice)
+        {
+            // it goes on from there, without an end
+            this.setState({ bars: null, roundStatus: null, roundWaits: false,
+                ...(checking ? {} : { microphone: false, isListening: false }) } as AppState);
+        }
+        else if (now.practice && (!before.practice ? bars === null : now.bars !== before.bars && bars !== now.bars && !roundStatus && !playing && !roundWaits))
+        {
+            this.writeAgain();
+        }
     }
 
     private onListening = (isListening: boolean) => {
@@ -410,7 +465,9 @@ class App extends React.Component<{},AppState>
         this.setState({ isListening, roundWaits: false });
         if (isListening && roundWaits)
         {
-            this.startRound(this.settings().bars);
+            // if its code has no music yet, it starts when it has
+            this.starts = true;
+            this.setState({ playing: true });
         }
     }
 
@@ -422,7 +479,7 @@ class App extends React.Component<{},AppState>
         if (event.key === 'Enter' && (event.ctrlKey || event.metaKey))
         {
             event.preventDefault();
-            this.run();
+            this.replay();
         }
     }
 
@@ -488,9 +545,10 @@ class App extends React.Component<{},AppState>
     render()
     {
         const { text, textError, painter, showSyntax, scriptError, runCode, pinned, changed,
-            showOptions, options, microphone, bars, roundStatus } = this.state;
-        const { tempo, swing, metronome, backbeats, playNotes, playChords, hideNotes, bars: length } = this.settings();
-        const practice = { hideNotes, microphone, length };
+            showOptions, options, microphone, bars, roundStatus, roundWaits } = this.state;
+        const { tempo, swing, metronome, backbeats, playNotes, playChords, hideNotes, practice, bars: length } = this.settings();
+        const isStarted = this.state.playing || roundWaits;
+        const isNewCode = withoutExercise(splitPiece(text).code || '') !== withoutExercise(runCode || '');
         const { code, codeLine } = splitPiece(text);
         const isCode = hasCode(text);
         const found = findExercise(code || '');
@@ -511,7 +569,9 @@ class App extends React.Component<{},AppState>
             <MuiThemeProvider theme={theme}>
                 <LibraryBar text={text} canSave={textError === null} onLoad={this.onLoad}/>
                 <div className="controls">
-                    <Button variant="contained" color="primary" onClick={this.onTogglePlay} aria-label={this.state.playing?"Pause":"Play"}>{this.state.playing?<FaPause/>:<FaPlay/>}</Button>
+                    <Button variant="contained" color="primary" onClick={this.onTogglePlay} aria-label={isStarted ? 'Pause' : 'Play'} title={isStarted ? 'Pause' : 'Play'}>{isStarted ? <FaPause/> : <FaPlay/>}</Button>
+                    <Button className="replayButton" variant={isNewCode ? 'contained' : 'outlined'} color="primary" onClick={this.replay} aria-label="Replay"
+                        title="Replay from the beginning, with your changes (Ctrl+Enter)"><FaRedoAlt/></Button>
                     <SimpleSlider name="Speed" min={minTempo} max={maxTempo} step={1} value={tempo} shown={`${tempo} BPM`} onChange={this.onBpmChange}/>
                     {pin('tempo')}
                     {soundSwitch('Metronome', 'metronome', metronome)}
@@ -523,8 +583,8 @@ class App extends React.Component<{},AppState>
                 </div>
                 {showOptions && <OptionsPanel options={{ ...options, swing, backbeats }} pin={pin} isOn={{ metronome, notes: playNotes, chords: playChords }} onChange={this.onOptionsChange}/>}
                 <section className="panel practice" aria-label="Practice">
-                    <PracticeBar pin={pin} practice={practice} bars={bars} round={roundStatus} isWaiting={this.state.roundWaits}
-                        onChange={this.onPracticeChange} onStart={this.onStartRound} onStop={this.stopRound}/>
+                    <PracticeBar pin={pin} practice={{ practice, hideNotes, checking: this.isChecking(), length }} playing={this.state.playing} bars={bars}
+                        round={roundStatus} isWaiting={roundWaits} onChange={this.onPracticeChange}/>
                     {microphone && <HearingPanel key={this.state.listenAttempt} judge={this.judge}
                         piece={soundOf(text)} length={length}
                         bars={bars} round={roundStatus} bpm={tempo} onListening={this.onListening}
@@ -540,9 +600,7 @@ class App extends React.Component<{},AppState>
                     bars={bars} onRound={this.onRound}
                     judge={microphone ? this.judge : null} hideNotes={hideNotes} transpose={instruments[options.instrument].semitones}/>}
                 <div className="editorBar">
-                    {isCode
-                        ? <Button variant="contained" color="primary" title="Ctrl+Enter" onClick={this.run}>Run</Button>
-                        : <Button color="primary" title="To change how the music is played each time, in JavaScript" onClick={this.onAddCode}>Add code</Button>}
+                    {!isCode && <Button color="primary" title="To change how the music is played each time, in JavaScript" onClick={this.onAddCode}>Add code</Button>}
                     <Button className="syntaxButton" color="primary" onClick={this.onToggleSyntax} aria-expanded={showSyntax}>
                         {showSyntax ? "Hide syntax" : "Syntax"}
                     </Button>
@@ -552,9 +610,8 @@ class App extends React.Component<{},AppState>
                     label="Text"
                     text={text}
                     error={error}
-                    hint={!isCode ? "Changes play as you type"
-                        : withoutExercise(code || '') === withoutExercise(runCode || '') ? "Changes to the music play as you type. For the code, press Run (Ctrl+Enter)"
-                        : "Press Run (Ctrl+Enter) to play the new code"}
+                    hint={isNewCode ? "Press Replay (Ctrl+Enter) to play the new code"
+                        : `Changes ${isCode ? 'to the music ' : ''}${practice ? 'show' : 'play'} as you type${isCode ? '. For the code, press Replay (Ctrl+Enter)' : ''}`}
                     inputRef={this.patternBox}
                     onChange={this.onTextChange}
                     onFocus={this.onPatternFocus}

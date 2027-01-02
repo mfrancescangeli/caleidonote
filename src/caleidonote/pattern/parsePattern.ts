@@ -10,7 +10,7 @@ const settingNames = ['key', 'mode', 'move', 'transpose'];
 // these have a single value, so they are read separately
 const otherNames = ['L', 'signature'];
 // in the text of a pattern these are read before: see practiceSettings.ts
-const practiceNames = ['tempo', 'swing', 'metronome', 'clicks', 'bars'];
+const practiceNames = ['tempo', 'swing', 'metronome', 'clicks', 'practice', 'bars'];
 
 const chromaticTones = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 const toneSets: { [name: string]: number[] } =

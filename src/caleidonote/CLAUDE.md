@@ -44,7 +44,7 @@ than the time that the device takes to make them heard (`latency`).
 
 | File | Role |
 |---|---|
-| `App.tsx` | Text box, controls and state; builds a new painter for every valid text. Music plays as it is typed, code waits for Run |
+| `App.tsx` | Text box, controls and state; builds a new painter for every valid text. Music plays as it is typed, code waits for Replay. Play, Replay and practice mode: `play`, `replay`, `onTogglePlay` |
 | `piece.ts` | Splits the text into settings, music and code |
 | `practiceSettings.ts`, `Pin.tsx` | Settings that can be in the text, like `tempo: 120`. `App.settings()` has what counts: the user's own, then the ones of the text, then what was changed for now |
 | `Cheatsheet.tsx`, `syntaxExamples.ts` | Syntax panel, and its contents |
@@ -72,9 +72,9 @@ than the time that the device takes to make them heard (`latency`).
 | `voicing.ts` | The notes played for a chord name |
 | `OptionsPanel.tsx` | Options that are set once in a while. What is used while playing goes in the bar in `App.tsx` instead |
 | `wrongNote.ts` | Where a wrong note goes on the staff. `PainterNote.markWrong` chooses its sign, and `Note` draws it |
-| `Scroller.goBack` | After a round the score can be dragged back: `Painter.keepsAll` keeps what went out of sight |
+| `Scroller.goBack` | While paused the score can be dragged back: `keptBehind` is how much of what went out of sight is kept, and `Painter.keepsAll` keeps all of a round |
 | `addBars.ts` | Bar lines, in 4/4, for music that has none of its own |
-| `PracticeBar.tsx` | Playing along: its own row, always visible. A round turns on the microphone, and starts when it is ready (`App.onStartRound`) |
+| `PracticeBar.tsx` | Playing along: its own row, always visible. In practice mode (`practice: on`) Play starts a round. It turns on the microphone, unless the user does not want it, and waits for it (`App.waitForMicrophone`) |
 | `Sound.ts` | The metronome and the notes, with Web Audio |
 | `pitch.ts`, `NoteTracker.ts`, `Microphone.ts`, `HearingPanel.tsx` | What the microphone hears: the pitch of a piece of sound, from there to notes, and the panel that shows them. One note at a time, nothing is sent or kept. Breath and rumble are filtered out, and the limit for silence follows the noise of the room (`Room`). With the microphone on the metronome is `Sound.tick`, above what it listens to |
 | `Judge.ts` | Compares what is played with the score. Scroller gives it the notes just before their time, HearingPanel what is heard; it finds which one is which, and Scroller marks the notes. Any octave is right. In a round (`Timeline.round`, `Scroller.followRound`) there is a count-in, some bars, and a result |

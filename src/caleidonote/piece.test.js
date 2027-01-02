@@ -95,8 +95,8 @@ describe('practice settings in the text', () =>
 {
     it('are read', () =>
     {
-        expect(readPracticeSettings('tempo: 90 % slow\nSwing: Medium\nclicks: 2 and 4\nplay notes: on\nchords only:off\nbars: 16').values)
-            .toEqual({ tempo: 90, swing: 2, backbeats: true, playNotes: true, hideNotes: false, bars: 16 });
+        expect(readPracticeSettings('tempo: 90 % slow\nSwing: Medium\nclicks: 2 and 4\nplay notes: on\nchords only:off\npractice: on\nbars: 16').values)
+            .toEqual({ tempo: 90, swing: 2, backbeats: true, playNotes: true, hideNotes: false, practice: true, bars: 16 });
     });
 
     it('keep the last good value while another one is typed', () =>

@@ -69,7 +69,7 @@ export const cheatsheet: Section[] =
         entries: [
             entry('setting', ['tempo: 120', 'swing: medium', 'metronome: on', 'clicks: 2 and 4'],
                 'set when you open it, above the music. The pins next to the controls write these'),
-            entry('setting', ['play notes: on', 'play chords: on', 'chords only: on', 'bars: 16'], 'what is left out stays as you have it'),
+            entry('setting', ['play notes: on', 'play chords: on', 'chords only: on', 'practice: on', 'bars: 16'], 'what is left out stays as you have it'),
         ]
     },
     {

@@ -161,7 +161,7 @@ class HearingPanel extends React.Component<Props, State>
         {
             const { notes } = this.state;
             return bars !== null && !(round && round.isOver) ? null : <>
-                <span>Play along with the score, or start a round: notes turn <b className="right">green</b> if they are right
+                <span>Play along with the score: notes turn <b className="right">green</b> if they are right
                     {' '}and <b className="missed">orange</b> if you missed them. If one is wrong, what you played is next to it in <b className="wrong">red</b></span>
                 <div className="lastNotes">{notes.map(({ id, tone }) => <b key={id}>{nameOf(tone - transpose)}</b>)}</div>
             </>;

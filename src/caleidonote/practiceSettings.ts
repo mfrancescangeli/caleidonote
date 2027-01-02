@@ -12,6 +12,7 @@ export type PracticeSettings =
     playNotes: boolean,
     playChords: boolean,
     hideNotes: boolean,     // until they have been played
+    practice: boolean,      // a round: some bars after a countdown
     bars: number            // in a round
 };
 export type PracticeKey = keyof PracticeSettings;
@@ -34,7 +35,8 @@ export const practiceSettings: { [key in PracticeKey]: Description } =
     playNotes: { line: 'play notes', label: 'Notes', words: onOff },
     playChords: { line: 'play chords', label: 'Chords', words: onOff },
     hideNotes: { line: 'chords only', label: 'Chords only', words: onOff },
-    bars: { line: 'bars', label: 'Bars in a round', words: roundLengths.map(n => [String(n), n]) },
+    practice: { line: 'practice', label: 'Practice', words: onOff },
+    bars: { line: 'bars', label: 'Bars to practise', words: roundLengths.map(n => [String(n), n]) },
 };
 export const practiceKeys = Object.keys(practiceSettings) as PracticeKey[];
 export const practiceNames = practiceKeys.map(key => practiceSettings[key].line);

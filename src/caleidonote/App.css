@@ -415,7 +415,7 @@
     border: 1px solid var(--line);
     border-radius: 6px;
 }
-/* a finished round */
+/* paused */
 .canGoBack
 {
     cursor: grab;
@@ -736,12 +736,6 @@
     flex-wrap: wrap;
     align-items: center;
 }
-.practiceBar h4
-{
-    margin: 0 20px 0 0;
-    font-size: 16px;
-    font-weight: 600;
-}
 .practiceBar .soundSwitch
 {
     margin-left: 0;
@@ -752,7 +746,18 @@
     display: flex;
     align-items: center;
     min-height: 44px;
+    margin-right: 12px;
+}
+.roundStatus
+{
     margin-left: auto;
+    color: var(--quiet);
+    font-variant-numeric: tabular-nums;
+}
+.controls .replayButton
+{
+    min-width: 0;
+    margin-left: 8px;
 }
 .practiceBar .round > span
 {
@@ -768,11 +773,6 @@
 }
 @media (max-width: 600px)
 {
-    .practiceBar h4
-    {
-        flex-basis: 100%;
-        margin-top: 4px;
-    }
     .practiceBar .soundSwitch
     {
         margin-right: 8px;
@@ -783,11 +783,12 @@
     }
     .practiceBar .round
     {
-        flex-basis: 100%;
+        margin-right: 0;
     }
-    .practiceBar .round > button
+    .roundStatus
     {
-        margin-left: auto;
+        flex-basis: 100%;
+        padding: 4px 0;
     }
 }
 
@@ -1031,13 +1032,9 @@
     align-items: center;
     margin-right: 8px;
 }
-.pinnable .soundSwitch, .practiceBar .soundSwitch
+.pinnable .soundSwitch, .practiceBar .pinnable .soundSwitch
 {
     margin-right: 0;
-}
-.practiceBar .pin
-{
-    margin-right: 12px;
 }
 .changes
 {
@@ -1085,13 +1082,7 @@
     }
     .practiceBar .round .pin
     {
-        margin-right: 4px;
-    }
-    .practiceBar .round > button:last-child
-    {
-        padding-left: 12px;
-        padding-right: 12px;
-        white-space: nowrap;
+        margin-right: 0;
     }
 }
 

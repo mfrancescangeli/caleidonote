@@ -34,7 +34,8 @@ const mostFound = 60;
 function summary(text: string): string
 {
     const { values } = readPracticeSettings(splitPiece(text).head);
-    return practiceKeys.filter(key => key === 'tempo' || (key === 'swing' && values.swing) || (key === 'hideNotes' && values.hideNotes))
+    return practiceKeys.filter(key => key === 'tempo' || (key === 'swing' && values.swing) || (key === 'hideNotes' && values.hideNotes)
+        || (key === 'practice' && values.practice))
         .filter(key => values[key] !== undefined)
         .map(key => key === 'tempo' ? `${values.tempo} BPM` : key === 'swing' ? `${writeValue(key, values[key]!)} swing`
             : practiceSettings[key].label.toLowerCase()).join(', ');
