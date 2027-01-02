@@ -699,3 +699,110 @@
 {
     color: var(--quiet);
 }
+
+/* keeps the value of the control before it in the text */
+.pin
+{
+    flex: none;
+    width: 32px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: var(--quiet);
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+}
+.pin svg
+{
+    opacity: 0.55;
+    transform: rotate(40deg);
+}
+.pin:hover svg
+{
+    opacity: 1;
+}
+.pin[aria-pressed="true"]
+{
+    color: var(--accent);
+}
+.pin[aria-pressed="true"] svg
+{
+    opacity: 1;
+    transform: none;
+}
+.pin:focus-visible
+{
+    outline: 2px solid var(--accent);
+}
+.pinnable
+{
+    display: inline-flex;
+    align-items: center;
+    margin-right: 8px;
+}
+.pinnable .soundSwitch, .practiceBar .soundSwitch
+{
+    margin-right: 0;
+}
+.practiceBar .pin
+{
+    margin-right: 12px;
+}
+.changes
+{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 12px;
+    font-size: 14px;
+}
+.changes span
+{
+    margin-right: 16px;
+}
+.changes button
+{
+    min-height: 36px;
+    margin-right: 8px;
+    padding: 4px 12px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: var(--panel);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+.changes button:hover
+{
+    border-color: var(--accent);
+}
+@media (max-width: 600px)
+{
+    /* all on one line */
+    .practiceBar .round > div
+    {
+        flex: none;
+    }
+    .practiceBar .round > div button
+    {
+        margin-right: 0;
+        padding: 4px 7px;
+    }
+    .practiceBar .round > span
+    {
+        margin: 0 2px 0 4px;
+    }
+    .practiceBar .round .pin
+    {
+        margin-right: 4px;
+    }
+    .practiceBar .round > button:last-child
+    {
+        padding-left: 12px;
+        padding-right: 12px;
+        white-space: nowrap;
+    }
+}

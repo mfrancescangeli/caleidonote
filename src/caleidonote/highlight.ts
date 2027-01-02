@@ -1,3 +1,8 @@
+import { nameLine } from './pattern/names';
+import { splitPiece } from './piece';
+import { isPracticeLine } from './practiceSettings';
+import { functionNames, keywords } from './script/names';
+
 // Splits a pattern or a script into coloured parts. It never fails, whatever the text is, and the
 // parts put together are the text again.
 
@@ -36,6 +41,17 @@ export function highlightPattern(text: string): Token[]
     const tokens: Token[] = [];
     text.split(/(\n)/).forEach(line =>
     {
+        if (isPracticeLine(line))
+        {
+            tokens.push(...split(line, /(%.*)|(^[A-Za-z ]+\s*:)|(\S+)/g, ['comment', 'setting', 'word']));
+            return;
+        }
+        const named = nameLine.exec(line);
+        if (named)
+        {
+            tokens.push({ text: named[0], kind: 'keyword' });
+            line = line.slice(named[0].length);
+        }
         tokens.push(...(settingLine.test(line)
             ? split(line, /(%.*)|([A-Za-z]+\s*:)|\b(pingpong|shuffle|random|by)\b|(&)/g, ['comment', 'setting', 'word', 'bar'])
             : split(line, /(%.*)|("[^"]*"?)|(\|[|\]]?)|([\^_]+|\([2-9]|-)|([A-Ga-gz][,']*)|([\d/]+)/g,
@@ -44,18 +60,23 @@ export function highlightPattern(text: string): Token[]
     return tokens;
 }
 
-const keywords = 'const|let|var|function|return|if|else|for|while|do|of|in|new|break|continue|switch|case|default|true|false|null|undefined';
-// the ones in public/scriptWorker.js
-const functions = 'bar|play|fillBar|pick|walk|random|chance|shuffle|times|set|forever|chords|chordsIn|scaleIn|randomChord|line|approach';
 const script = new RegExp([
     /(\/\/.*|\/\*[^]*?(?:\*\/|$))/.source,
     /('(?:\\.|[^'\\\n])*'?|"(?:\\.|[^"\\\n])*"?|`(?:\\[^]|[^`\\])*`?)/.source,
-    `\\b(${keywords})\\b`,
-    `\\b(${functions})(?=\\s*\\()`,
+    `\\b(${keywords.join('|')})\\b`,
+    `\\b(${functionNames.join('|')})(?=\\s*\\()`,
     /\b(\d+(?:\.\d+)?)\b/.source,
 ].join('|'), 'g');
 
 export function highlightScript(text: string): Token[]
 {
     return split(text, script, ['comment', 'string', 'keyword', 'function', 'length']);
+}
+
+// Everything: what is above the line of dashes as a pattern, and what is below as code
+export function highlightPiece(text: string): Token[]
+{
+    const { head, code } = splitPiece(text);
+    return code === null ? highlightPattern(text)
+        : [...highlightPattern(head), { text: text.slice(head.length, text.length - code.length), kind: 'bar' }, ...highlightScript(code)];
 }

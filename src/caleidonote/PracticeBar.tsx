@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { Button, Checkbox, FormControlLabel } from '@material-ui/core';
+import { PracticeKey, roundLengths } from './practiceSettings';
 import { RoundStatus } from './Scroller';
 
 export type Practice = {
@@ -8,8 +9,6 @@ export type Practice = {
     length: number          // of the next round, in bars
 };
 
-const lengths = [4, 8, 16, 32];
-
 type Props = {
     practice: Practice,
     bars: number | null,            // of the current round, or null without one
@@ -17,11 +16,12 @@ type Props = {
     isWaiting: boolean,             // a round will start as soon as the microphone is ready
     onChange: (change: Partial<Practice>) => void,
     onStart: () => void,
-    onStop: () => void
+    onStop: () => void,
+    pin: (setting: PracticeKey) => React.ReactNode
 };
 
 // Always visible, because playing along is another way of using the app and not an option. What comes from it is shown below
-const PracticeBar: React.FunctionComponent<Props> = ({ practice, bars, round, isWaiting, onChange, onStart, onStop }) =>
+const PracticeBar: React.FunctionComponent<Props> = ({ practice, bars, round, isWaiting, onChange, onStart, onStop, pin }) =>
 {
     const { hideNotes, microphone, length } = practice;
     const isOver = round !== null && round.isOver;
@@ -34,6 +34,7 @@ const PracticeBar: React.FunctionComponent<Props> = ({ practice, bars, round, is
         <div className="practiceBar">
             <h4>Practice</h4>
             {check('Chords only', 'Each note appears when it is time to play it', hideNotes, on => ({ hideNotes: on }))}
+            {pin('hideNotes')}
             {check('Check my playing', 'Listens with the microphone. What it hears stays on this device', microphone, on => ({ microphone: on }))}
             {isPlaying
                 ? <div className="round">
@@ -42,10 +43,11 @@ const PracticeBar: React.FunctionComponent<Props> = ({ practice, bars, round, is
                 </div>
                 : <div className="round">
                     <div role="group" aria-label="Bars in a round">
-                        {lengths.map(one => <Button key={one} size="small" variant={one === length ? 'outlined' : 'text'}
+                        {roundLengths.map(one => <Button key={one} size="small" variant={one === length ? 'outlined' : 'text'}
                             aria-pressed={one === length} onClick={() => onChange({ length: one })}>{one}</Button>)}
                     </div>
                     <span>bars</span>
+                    {pin('bars')}
                     <Button variant="contained" color="primary" onClick={onStart}
                         title="Play this many bars after a countdown, and see how many notes you got right">{isOver ? 'Play again' : 'Start round'}</Button>
                 </div>}

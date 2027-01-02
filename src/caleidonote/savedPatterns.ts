@@ -1,7 +1,7 @@
 import { writeExercise } from './exercise';
 
-// kind: left out for a pattern. The text of an exercise is its numbers: see exercise.ts
-export type NamedPattern = { name: string, text: string, kind?: 'script' | 'exercise' };
+// The text has everything: see piece.ts. The one of an exercise has its numbers instead of music and code: see exercise.ts
+export type NamedPattern = { name: string, text: string, kind?: 'exercise' };
 
 const storageKey = 'caleidonote.patterns';
 
@@ -49,12 +49,13 @@ export const exerciseExamples: NamedPattern[] =
     exercise('7. Everything at once', 5, 5, 5, 5),
 ];
 
-export const scriptExamples: NamedPattern[] =
+// with a part in code
+export const codeExamples: NamedPattern[] =
 [
     {
         name: 'Random rhythms on one note',
-        kind: 'script',
         text: [
+            '---',
             '// each rhythm is one beat: x is a note, z a rest,',
             '// and the numbers are lengths in semiquavers',
             "const rhythms = ['x4', 'x2x', 'x2x1x', 'xxx2', 'xx2x1', 'x3x1', 'z2x', 'xxxx'];",
@@ -64,8 +65,8 @@ export const scriptExamples: NamedPattern[] =
     },
     {
         name: 'Syncopated lines',
-        kind: 'script',
         text: [
+            '---',
             '// how often each rhythm comes up. x3 and x6 go across the beats',
             "const rhythms = { 'x4': 2, 'x2': 3, 'x3': 3, 'x6': 1, 'x1x': 2, 'z2': 1, '(3x2xx': 1 };",
             '// goes up and down this list, at most 2 places at a time',
@@ -76,8 +77,9 @@ export const scriptExamples: NamedPattern[] =
     },
     {
         name: 'ii-V-I lines in random keys',
-        kind: 'script',
         text: [
+            'swing: medium',
+            '---',
             "const rhythms = { 'x2x': 5, 'x4': 1, 'x2x1x': 1, '(3x2xx': 1, 'z2x': 1 };",
             '// four bars, then again in another key',
             "const solo = line(() => chords('Dm7 G7 Cmaj7 Cmaj7', random(-5, 6)));",
@@ -87,8 +89,8 @@ export const scriptExamples: NamedPattern[] =
     },
     {
         name: 'Random chords',
-        kind: 'script',
         text: [
+            '---',
             "const rhythms = { 'x2x': 4, 'x4': 2, 'xx2x1': 1, 'x3x1': 1 };",
             '// approach: how often the note before a chord note leads into it',
             '// chromatic: how often it does so by a semitone',
@@ -99,17 +101,22 @@ export const scriptExamples: NamedPattern[] =
     },
     {
         name: 'My licks, in random keys',
-        kind: 'script',
         text: [
-            "const licks = ['\"C\" CDEG c4 |', '\"C\" c2BG E4 |', '\"C\" (3C2EG c4 |'];",
+            'swing: medium',
+            '% the key changes every time the code starts again',
+            'key: chromatic shuffle',
             '',
-            'play(pick(licks), { transpose: random(-5, 6) });',
+            'first = "C" C2DEG c8 |',
+            'second = "C" c2cBG E8 |',
+            'third = "C" (3C4EG c8 |',
+            '---',
+            'play(pick([first, second, third]));',
         ].join('\n')
     },
     {
         name: 'Changing meters',
-        kind: 'script',
         text: [
+            '---',
             "set({ meter: pick('4/4 3/4 6/8 7/8') });",
             "const notes = walk('G A B c d e f g');",
             '',
@@ -124,12 +131,18 @@ function isNamedPattern(value: any): value is NamedPattern
     return !!value && typeof value.name === 'string' && typeof value.text === 'string';
 }
 
+// Scripts used to be another kind, with only code
+function fromScript(pattern: NamedPattern): NamedPattern
+{
+    return (pattern.kind as string) === 'script' ? { name: pattern.name, text: `---\n${pattern.text}` } : pattern;
+}
+
 export function loadPatterns(): NamedPattern[]
 {
     try
     {
         const stored = JSON.parse(window.localStorage.getItem(storageKey) || '[]');
-        return Array.isArray(stored) ? stored.filter(isNamedPattern) : [];
+        return Array.isArray(stored) ? stored.filter(isNamedPattern).map(fromScript) : [];
     }
     catch (e)
     {

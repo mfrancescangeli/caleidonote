@@ -2,7 +2,8 @@
 
 A React/TypeScript canvas app that shows an endless, right-to-left scrolling score. A small lick
 is repeated over and over, transposed to different keys, for practice. The lick and how it moves are
-typed as text; see `pattern/README.md` for the notation. It can also play the notes, the
+typed as text; see `pattern/README.md` for the notation. The same text can have settings for practising
+and code: see `piece.ts`. It can also play the notes, the
 chords and a metronome.
 
 ## Running
@@ -43,17 +44,19 @@ than the time that the device takes to make them heard (`latency`).
 
 | File | Role |
 |---|---|
-| `App.tsx` | Pattern box, sliders and state; builds a new painter for every valid pattern |
+| `App.tsx` | Text box, controls and state; builds a new painter for every valid text. Music plays as it is typed, code waits for Run |
+| `piece.ts` | Splits the text into settings, music and code |
+| `practiceSettings.ts`, `Pin.tsx` | Settings that can be in the text, like `tempo: 120`. `App.settings()` has what counts: the user's own, then the ones of the text, then what was changed for now |
 | `Cheatsheet.tsx`, `syntaxExamples.ts` | Syntax panel, and its contents |
-| `CodeEditor.tsx`, `Highlighted.tsx`, `highlight.ts` | Pattern and script box, with syntax colours. New script functions go in `highlight.ts` too |
+| `CodeEditor.tsx`, `Highlighted.tsx`, `highlight.ts` | The text box, with syntax colours. New functions for the code go in `script/names.ts` too |
 | `theme.ts`, `App.css` | Colours: the score is drawn with the ones in `theme.ts` |
-| `exercise.ts`, `ExercisePanel.tsx` | Exercises: a few difficulty numbers that are turned into a script. Levels are lists in `exercise.ts` |
+| `exercise.ts`, `ExercisePanel.tsx` | Exercises: a few difficulty numbers that are turned into code. Practice settings can be above the numbers. Levels are lists in `exercise.ts` |
 | `insertSnippet.ts` | Where a clicked example goes in the pattern text |
 | `PatternLibrary.tsx` | Load, save and delete controls, at the top of the page |
 | `savedPatterns.ts` | Built-in examples (the first is the default) and saved patterns, in `localStorage` |
 | `Generator.tsx` | `Generator` interface, which feeds Symbols to the painter |
 | `PatternGenerator.tsx` | Implements it for a parsed pattern, or anything that gives `Repetition`s: beams, ties, tuplets, spacing |
-| `script/`, `public/scriptWorker.js` | Scripts in JavaScript that make up music. See `script/README.md` |
+| `script/`, `public/scriptWorker.js` | The code, in JavaScript, that chooses or makes up music. See `script/README.md` |
 | `NoteCreator.tsx` | Music-to-Symbol builder: length, transpose, groups, ties, tuplets, chords, rests |
 | `NoteGroup.tsx` | Collects notes between start/end for beams, ties and tuplets |
 | `Fetcher.tsx` | Look-ahead buffer between generator and painter |

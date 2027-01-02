@@ -26,3 +26,9 @@ it('ignores damaged storage', () =>
         expect(loadPatterns()).toEqual([]);
     });
 });
+
+it('opens the scripts that were saved when they were another kind', () =>
+{
+    window.localStorage.setItem('caleidonote.patterns', JSON.stringify([{ name: 'a', text: "bar('x16')", kind: 'script' }, { name: 'b', text: 'C' }]));
+    expect(loadPatterns()).toEqual([{ name: 'a', text: "---\nbar('x16')" }, { name: 'b', text: 'C' }]);
+});

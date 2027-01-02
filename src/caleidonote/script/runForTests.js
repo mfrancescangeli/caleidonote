@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
-import { toRepetition } from './ScriptRunner';
+import { declareMusic, readPiece } from '../piece';
+import { createReader } from './ScriptRunner';
 
 const workerSource = fs.readFileSync(path.join(__dirname, '../../../public/scriptWorker.js'), 'utf8');
 
@@ -22,5 +23,14 @@ export const repetitions = code =>
 {
     const { items, error } = run(code);
     expect(error).toBe(undefined);
-    return items.map(toRepetition);
+    return items.map(createReader());
+};
+// The same for a whole text, with what is above the code
+export const pieceRepetitions = text =>
+{
+    const { ok, piece, error: textError } = readPiece(text);
+    expect({ ok, textError }).toEqual({ ok: true, textError: undefined });
+    const { items, error } = run(declareMusic(piece.music) + piece.code);
+    expect(error).toBe(undefined);
+    return items.map(createReader({ ...piece.pattern, music: piece.music }));
 };

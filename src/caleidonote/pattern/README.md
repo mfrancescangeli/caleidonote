@@ -27,6 +27,7 @@ The lick is always written as if in C major. Without settings it means exactly w
 | `"Am7"` | chord; follows `key` and `transpose`, but not `mode` or `move` |
 | `"auto"` | chord built on the starting degree, from the current scale |
 | `% text` | comment |
+| `lick = CDEG` | a name, for the code: see `script/README.md` |
 
 Unlike ABC, a note without a length takes the one before it.
 
@@ -54,6 +55,19 @@ line change together, and the shorter one repeats to match the longer:
     transpose: 0..11 shuffle
     key: D G C & mode: dorian mixolydian ionian
     "auto" CDEG
+
+## How to practise it
+
+These lines, above the music, set the controls of the app. What is left out stays as the user has it. They are read
+by `practiceSettings.ts` and not by the parser, and the pins next to the controls write them.
+
+| Setting | Values |
+|---|---|
+| `tempo:` | 20 to 240 |
+| `swing:` | `off` `light` `medium` `hard` |
+| `metronome:` `play notes:` `play chords:` `chords only:` | `on` `off` |
+| `clicks:` | `every beat` `2 and 4` |
+| `bars:` | in a round: `4` `8` `16` `32` |
 
 ## Bar lines
 

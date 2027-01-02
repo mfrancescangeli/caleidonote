@@ -1,13 +1,27 @@
-# Scripts
+# Code
 
-A script is JavaScript that decides what to play, bar after bar. Patterns repeat something you wrote;
-scripts can make up something new every time.
+Everything is one text: settings and music, and below a line of dashes, if it is needed, code (see `piece.ts`).
+Without code the music is repeated. The code is JavaScript that decides what to play instead, bar after bar: it
+can choose from the music above, or make up something new every time.
 
+    tempo: 120
+    key: chromatic shuffle
+    one = "C" C2DEG c8 |
+    two = "C" c2cBG E8 |
+    ---
+    play(pick([one, two]));
+
+Music with a name goes on until the next name, and starts again from the length of `L:`. `music` is all of it.
+`key`, `mode`, `move` and `transpose` above the code move everything it plays, `bar` too. They take their
+next value every time the code starts again, or what is in `forever` does. An option in the code replaces the
+value above. `signature` holds for everything too. The code can also be all there is:
+
+    ---
     const rhythms = { 'x4': 2, 'x2x': 2, 'x3': 1, 'x1': 1 };
     const melody = walk('C D E F G A B c', 2);
     forever(() => bar(fillBar(rhythms), melody));
 
-Without `forever`, the whole script is repeated.
+Without `forever`, all of the code is repeated.
 
 | Function | What it does |
 |---|---|
@@ -64,12 +78,15 @@ Tuplets are never split, and `fillBar` only puts them where they are readable.
 
 ## Code
 
-    script -> public/scriptWorker.js -> ScriptRunner -> writeBar or parsePattern -> generatePattern
+    code -> public/scriptWorker.js -> ScriptRunner -> writeBar or parsePattern -> generatePattern
                   (in a worker)          (in the page)              -> PatternGenerator -> ...
 
 The worker runs the script and sends plain data, so a loop that never ends can be stopped without
 freezing the page. `ScriptRunner` keeps about 200 bars ready, since the painter cannot wait: if
 nothing is ready it tries again at the next frame.
+
+The worker numbers its items by `pass`, how many times the code started again, and `createReader` moves the
+settings above the code with it. The music gets to the code as constants (`declareMusic`), in front of its first line.
 
 `public/scriptWorker.js` is served as it is, not compiled. Change `?v=` in `ScriptRunner.ts` when it
 changes, so that browsers do not use an old copy.

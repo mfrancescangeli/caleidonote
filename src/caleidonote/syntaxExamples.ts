@@ -1,5 +1,5 @@
 import { Snippet, SnippetKind } from './insertSnippet';
-import { examples, scriptExamples } from './savedPatterns';
+import { codeExamples, examples } from './savedPatterns';
 
 // One line of the cheatsheet: what can be clicked, and what it does
 export type Entry = { snippets: (Snippet & { label?: string })[], about: string };
@@ -65,6 +65,14 @@ export const cheatsheet: Section[] =
         ]
     },
     {
+        title: 'How to practise it',
+        entries: [
+            entry('setting', ['tempo: 120', 'swing: medium', 'metronome: on', 'clicks: 2 and 4'],
+                'set when you open it, above the music. The pins next to the controls write these'),
+            entry('setting', ['play notes: on', 'play chords: on', 'chords only: on', 'bars: 16'], 'what is left out stays as you have it'),
+        ]
+    },
+    {
         title: 'Order',
         entries: [
             entry('order', ['pingpong'], 'there and back'),
@@ -87,15 +95,23 @@ export const cheatsheet: Section[] =
     },
 ];
 
-export const scriptCheatsheet: Section[] =
+// for the part below the line of dashes
+export const codeCheatsheet: Section[] =
 [
+    {
+        title: 'Code, with the music above',
+        entries: [
+            entry('code', ['play(music);'], 'all the music. The settings above it change every time the code starts again'),
+            entry('pattern', ['one = CDEG c4 |\ntwo = c2BG E4 |\n---\nplay(pick([one, two]));'], 'music with a name, to choose from'),
+            entry('code', ['play(music, { transpose: random(-5, 6) });'], 'the same, somewhere else'),
+        ]
+    },
     {
         title: 'Playing',
         entries: [
             entry('code', ["bar('x4 x2x x4 x4', 'C D E');"], 'one bar: its rhythm, and its notes in order'),
             entry('code', ["bar('x4 x4 x4 x4', () => pick('C E G'));"], 'asks for each note'),
-            entry('code', ["play('\"Dm7\" DFAc');"], 'something written as a pattern'),
-            entry('code', ["play('CDEG', { transpose: random(-5, 6) });"], 'the same, somewhere else'),
+            entry('code', ["play('\"Dm7\" DFAc');"], 'music, written here'),
         ]
     },
     {
@@ -162,8 +178,8 @@ export const scriptCheatsheet: Section[] =
         ]
     },
     {
-        title: 'Complete scripts',
-        entries: scriptExamples.map(({ name, text }): Entry =>
+        title: 'Complete examples with code',
+        entries: codeExamples.map(({ name, text }): Entry =>
             ({ snippets: [{ kind: 'pattern', text, label: name }], about: '' }))
     },
 ];

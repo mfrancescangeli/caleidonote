@@ -1,6 +1,6 @@
 import { insertSnippet } from './insertSnippet';
 import { cheatsheet } from './syntaxExamples';
-import { parsePattern } from './pattern/parsePattern';
+import { readPiece } from './piece';
 
 // | marks the cursor
 function insert(marked, kind, text)
@@ -28,6 +28,12 @@ describe('inserting from the cheatsheet', () =>
         ['an order does not go on L:', 'move: 0 1\nL: 1/8|\nC', 'order', 'random', 'move: 0 1 random|\nL: 1/8\nC'],
         ['an order without settings brings one', 'CD|', 'order', 'shuffle', 'key: chromatic shuffle\n|CD'],
         ['a comment goes at the end of the line', 'C|D\nE', 'comment', '% hi', 'CD % hi|\nE'],
+        ['a practice setting replaces the same one', 'chords only: off\nC|', 'setting', 'chords only: on', 'chords only: on|\nC'],
+        ['an order does not go on a practice setting', 'move: 0 1\ntempo: 90|\nC', 'order', 'random', 'move: 0 1 random|\ntempo: 90\nC'],
+        ['notes do not go in the code', 'C\n---\nplay(|)', 'notes', 'D', 'CD|\n---\nplay()'],
+        ['code goes at the cursor', 'C\n---\nplay(|)', 'code', 'music', 'C\n---\nplay(music|)'],
+        ['code goes below the music', 'C|\n---\nbar()', 'code', 'bar()', 'C\n---\nbar()\nbar()|'],
+        ['code starts a part of its own', 'C|', 'code', 'bar()', 'C\n---\nbar()|'],
         ['a pattern replaces everything', 'C|D', 'pattern', 'key: C\nE', 'key: C\nE|'],
     ];
 
@@ -45,11 +51,12 @@ describe('inserting from the cheatsheet', () =>
     });
 
     // whatever is clicked, and wherever the cursor is, the result can be played
-    ['C D', 'key: C D & mode: dorian\nmove: 0..7 shuffle % up\n"auto" CDEG % lick', 'key: C\n\nC\n'].forEach(text =>
+    ['C D', 'key: C D & mode: dorian\nmove: 0..7 shuffle % up\n"auto" CDEG % lick', 'key: C\n\nC\n',
+        'tempo: 90\nC D\n---\nplay(music);'].forEach(text =>
     {
         it(`keeps ${JSON.stringify(text)} valid`, () =>
         {
-            expect(parsePattern(text).ok).toBe(true);
+            expect(readPiece(text).ok).toBe(true);
             // between notes: the end of every word that is not inside a chord name or a comment
             const cursors = Array.from({ length: text.length + 1 }, (_, i) => i)
                 .filter(i => i === 0 || i === text.length || /\s/.test(text[i]));
@@ -58,7 +65,7 @@ describe('inserting from the cheatsheet', () =>
                 {
                     const edit = insertSnippet(text, { start: cursor, end: cursor }, snippet);
                     const after = text.slice(0, edit.start) + edit.text + text.slice(edit.end);
-                    const result = parsePattern(after);
+                    const result = readPiece(after);
                     expect({ after, error: result.ok ? null : result.error }).toEqual({ after, error: null });
                 })
             )));

@@ -17,6 +17,7 @@
     let inLoop = false;
     let items = [];
     let itemsInRun = 0;
+    let pass = 0;       // how many times it started again
     // the last note, if it is tied to the next bar: { note, moved }
     let openTie = null;
 
@@ -591,7 +592,7 @@
         {
             throw new Error('This plays too much at once. To repeat without an end, use forever(() => { ... })');
         }
-        items.push(Object.assign(item, { line: lineOf(new Error()) }));
+        items.push(Object.assign(item, { line: lineOf(new Error()), pass }));
     }
 
     const api =
@@ -856,6 +857,7 @@
     function runOnce()
     {
         itemsInRun = 0;
+        pass++;
         if (loop)
         {
             inLoop = true;

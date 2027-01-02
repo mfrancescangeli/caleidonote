@@ -1,4 +1,5 @@
 import { chordTypes, fifths, majorScale, modes } from './music';
+import { nameLine } from './names';
 import { closest, closestChord, didYouMean } from './suggest';
 import { AutoChordItem, BarStyle, ChordItem, Key, LickItem, Mode, NoteItem, Order, ParseResult, Pitch, Setting, Tuplet } from './types';
 
@@ -8,6 +9,8 @@ const orders: Order[] = ['pingpong', 'shuffle', 'random'];
 const settingNames = ['key', 'mode', 'move', 'transpose'];
 // these have a single value, so they are read separately
 const otherNames = ['L', 'signature'];
+// in the text of a pattern these are read before: see practiceSettings.ts
+const practiceNames = ['tempo', 'swing', 'metronome', 'clicks', 'bars'];
 
 const chromaticTones = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 const toneSets: { [name: string]: number[] } =
@@ -94,7 +97,7 @@ function lickHint(line: string, index: number): string
 {
     const found = line[index];
     const firstWord = /^\s*([A-Za-z]{3,})(?=\s)/.exec(line);
-    const setting = firstWord && closest(firstWord[1], settingNames.concat('signature'));
+    const setting = firstWord && closest(firstWord[1], settingNames.concat('signature', practiceNames));
     const note = /[A-Ga-g]$/.exec(line.slice(0, index));
     if (setting)
     {
@@ -200,9 +203,13 @@ function parseSetting(text: string, column: number): Setting
         throw new PatternError('Expected a setting, like "mode: dorian"', column);
     }
     const name = m[1].toLowerCase();
+    if (practiceNames.includes(name))
+    {
+        throw new PatternError(`"${name}" needs a line of its own, above all the music`, column);
+    }
     if (!settingNames.includes(name))
     {
-        throw new PatternError(`Unknown setting "${m[1]}"${didYouMean(m[1] === 'K' ? 'signature' : closest(m[1], settingNames.concat(otherNames)))}`, column);
+        throw new PatternError(`Unknown setting "${m[1]}"${didYouMean(m[1] === 'K' ? 'signature' : closest(m[1], settingNames.concat(otherNames, practiceNames)))}`, column);
     }
 
     const tokens: Token[] = [];
@@ -353,6 +360,13 @@ class LickParser
         this.current = { denominator, dots: 0 };
     }
 
+    // Music with a name can be played on its own, so what was open before must end there
+    startNamed = (column: number) =>
+    {
+        this.end(column);
+        this.current = { denominator: this.baseDenominator, dots: 0 };
+    }
+
     parseLine = (line: string) =>
     {
         this.beam++;
@@ -417,17 +431,22 @@ class LickParser
         }
     }
 
-    finish = (column: number) =>
+    finish = (column: number, needsNotes: boolean) =>
+    {
+        this.end(column);
+        if (needsNotes && !this.items.some(item => item.kind === 'note' || item.kind === 'rest'))
+        {
+            throw new PatternError('There are no notes to play', column);
+        }
+    }
+
+    private end = (column: number) =>
     {
         if (this.tuplet)
         {
             throw new PatternError(`The tuplet needs ${this.missing} more note(s) or rest(s)`, column);
         }
         this.checkTie(null, column);
-        if (!this.items.some(item => item.kind === 'note' || item.kind === 'rest'))
-        {
-            throw new PatternError('There are no notes to play', column);
-        }
     }
 
     private startTuplet = (size: number, column: number) =>
@@ -482,7 +501,8 @@ class LickParser
     }
 }
 
-export function parsePattern(text: string): ParseResult
+// needsNotes: false to read the settings of something that can have no music
+export function parsePattern(text: string, needsNotes = true): ParseResult
 {
     // % starts a comment, as in ABC
     const lines = text.split(/\r?\n/).map(line => line.replace(/%.*$/, ''));
@@ -531,11 +551,17 @@ export function parsePattern(text: string): ParseResult
             }
             else if (line.trim())
             {
-                lick.parseLine(line);
+                const named = nameLine.exec(line);
+                if (named)
+                {
+                    lick.startNamed(1);
+                }
+                // spaces, so that the notes keep their column
+                lick.parseLine(named ? line.replace(nameLine, before => ' '.repeat(before.length)) : line);
             }
         }
         row = lines.length - 1;
-        lick.finish(lines[row].length + 1);
+        lick.finish(lines[row].length + 1, needsNotes);
         return { ok: true, pattern: { groups, lick: lick.items, signature } };
     }
     catch (e)

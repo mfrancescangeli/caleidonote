@@ -236,7 +236,7 @@ describe('errors', () =>
         ['CDxE', 1, 3, 'Unexpected "x"'],
         ['key: C H\nC', 1, 8, 'Unknown key "H"'],
         ['CD\nmode: dorain', 2, 7, 'Unknown mode "dorain"'],
-        ['tempo: 3\nC', 1, 1, 'Unknown setting "tempo"'],
+        ['tempo: 3\nC', 1, 1, 'needs a line of its own'],
         ['key: C\nkey: D\nC', 2, 1, 'set twice'],
         ['key: C & D\nC', 1, 9, 'Expected a setting'],
         ['key:\nC', 1, 1, 'no values'],

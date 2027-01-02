@@ -1,3 +1,6 @@
+import { splitPiece } from './piece';
+import { isPracticeLine, practiceNames } from './practiceSettings';
+
 // Works out where a cheatsheet entry goes in the pattern text, so that a click gives a valid
 // pattern wherever the cursor is.
 
@@ -6,7 +9,7 @@ export type SnippetKind =
     'setting' |  // replaces the same setting, or goes on a new line above the notes
     'order' |    // at the end of the setting under the cursor, or of the last one
     'comment' |  // at the end of the line
-    'code' |     // in a script, at the cursor
+    'code' |     // at the cursor, or at the end of the code
     'pattern';   // replaces everything
 
 export type Snippet = { kind: SnippetKind, text: string };
@@ -19,7 +22,7 @@ export type Edit = Selection & { text: string };
 type Setting = Selection & { name: string };
 type Line = Selection & { codeEnd: number, isSetting: boolean, isBlank: boolean };
 
-const settingStart = /^\s*([A-Za-z]+)\s*:/;
+const settingStart = new RegExp(`^\\s*(${practiceNames.join('|')}|[A-Za-z]+)\\s*:`);
 const orderAtEnd = /\s+(pingpong|shuffle|random)$/;
 
 function readLines(text: string): Line[]
@@ -61,8 +64,25 @@ function readSettings(text: string, lines: Line[]): Setting[]
     return settings;
 }
 
-export function insertSnippet(text: string, selection: Selection, snippet: Snippet): Edit
+export function insertSnippet(all: string, selection: Selection, snippet: Snippet): Edit
 {
+    if (snippet.kind === 'pattern')
+    {
+        return { start: 0, end: all.length, text: snippet.text };
+    }
+    const { head: text, code } = splitPiece(all);
+    if (snippet.kind === 'code')
+    {
+        const codeStart = all.length - (code || '').length;
+        if (code !== null && selection.start >= codeStart)
+        {
+            return { ...selection, text: snippet.text };
+        }
+        const before = code === null ? '\n---\n' : code && !code.endsWith('\n') ? '\n' : '';
+        return { start: all.length, end: all.length, text: before + snippet.text };
+    }
+    // not in the code
+    selection = { start: Math.min(selection.start, text.length), end: Math.min(selection.end, text.length) };
     const lines = readLines(text);
     const settings = readSettings(text, lines);
     const lineAt = (position: number) => lines.filter(line => line.start <= position).pop() as Line;
@@ -71,12 +91,6 @@ export function insertSnippet(text: string, selection: Selection, snippet: Snipp
 
     switch (snippet.kind)
     {
-        case 'pattern':
-            return { start: 0, end: text.length, text: snippet.text };
-
-        case 'code':
-            return { ...selection, text: snippet.text };
-
         case 'setting':
         {
             const name = (settingStart.exec(snippet.text) as RegExpExecArray)[1];
@@ -96,7 +110,7 @@ export function insertSnippet(text: string, selection: Selection, snippet: Snipp
         case 'order':
         {
             // these have a single value, so no order
-            const ordered = settings.filter(s => s.name !== 'L' && s.name.toLowerCase() !== 'signature');
+            const ordered = settings.filter(s => !isPracticeLine(`${s.name}:`) && s.name !== 'L' && s.name.toLowerCase() !== 'signature');
             const target = ordered.find(s => s.start <= selection.start && selection.start <= s.end) || ordered.pop();
             if (!target)
             {

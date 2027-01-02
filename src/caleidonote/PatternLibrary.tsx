@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Button, TextField } from '@material-ui/core';
-import { deletePattern, examples, exerciseExamples, loadPatterns, NamedPattern, savePattern, scriptExamples } from './savedPatterns';
+import { deletePattern, examples, exerciseExamples, loadPatterns, NamedPattern, savePattern, codeExamples } from './savedPatterns';
 
 type Props =
 {
@@ -17,9 +17,9 @@ type State =
     storageFailed: boolean
 };
 
-const lists = { example: examples, script: scriptExamples, exercise: exerciseExamples };
+const lists = { example: examples, code: codeExamples, exercise: exerciseExamples };
 
-// Loads, saves and deletes patterns, scripts and exercises by name
+// Loads, saves and deletes patterns and exercises by name
 class PatternLibrary extends React.Component<Props, State>
 {
     state: State = { name: '', saved: loadPatterns(), storageFailed: false };
@@ -99,15 +99,15 @@ class PatternLibrary extends React.Component<Props, State>
                     select
                     SelectProps={{ native: true }}
                     InputLabelProps={{ shrink: true }}
-                    inputProps={{ "aria-label": "Load a pattern, a script or an exercise" }}
+                    inputProps={{ "aria-label": "Load a pattern or an exercise" }}
                     value={this.selected()}
                     onChange={this.onSelect}
                 >
                     <option value="" disabled>Choose what to play</option>
                     {saved.length > 0 && <optgroup label="Saved">{options('saved', saved)}</optgroup>}
                     <optgroup label="Exercises">{options('exercise', exerciseExamples)}</optgroup>
-                    <optgroup label="Example patterns">{options('example', examples)}</optgroup>
-                    <optgroup label="Example scripts">{options('script', scriptExamples)}</optgroup>
+                    <optgroup label="Examples">{options('example', examples)}</optgroup>
+                    <optgroup label="Examples with code">{options('code', codeExamples)}</optgroup>
                 </TextField>
                 <TextField
                     className="libraryField"

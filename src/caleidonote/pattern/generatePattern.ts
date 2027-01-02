@@ -10,7 +10,7 @@ export type Repetition =
         // its bar lines have been added, so there can be a whole repetition without any: see addBars.ts
         isBarred?: boolean };
 
-const initial: Step =
+export const initialStep: Step =
 {
     key: { degree: 0, alt: 0, fixedSpelling: true },
     mode: major,
@@ -56,10 +56,11 @@ function play({ lick, signature: written }: Pattern, step: Step): Repetition
     return { tonic, mode, move, signature, items };
 }
 
-// Endless: ask for one repetition at a time
-export function* generatePattern(pattern: Pattern, random: Random = Math.random): Generator<Repetition>
+// Endless: ask for one repetition at a time.
+// start: the values of the settings that the pattern does not have
+export function* generatePattern(pattern: Pattern, random: Random = Math.random, start: Step = initialStep): Generator<Repetition>
 {
-    for (const step of generateSteps(pattern.groups, initial, random))
+    for (const step of generateSteps(pattern.groups, start, random))
     {
         yield play(pattern, step);
     }

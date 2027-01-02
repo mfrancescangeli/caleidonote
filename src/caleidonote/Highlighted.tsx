@@ -1,12 +1,12 @@
 import * as React from 'react';
-import { highlightPattern, highlightScript } from './highlight';
+import { highlightPiece, highlightScript } from './highlight';
 
-type Props = { text: string, isScript: boolean };
+type Props = { text: string, isCode?: boolean };
 
-// A pattern or a script in colours
-const Highlighted: React.FunctionComponent<Props> = ({ text, isScript }) =>
+// isCode: it is only code, and not a whole text
+const Highlighted: React.FunctionComponent<Props> = ({ text, isCode }) =>
     <>
-        {(isScript ? highlightScript : highlightPattern)(text).map((token, i) =>
+        {(isCode ? highlightScript : highlightPiece)(text).map((token, i) =>
             token.kind === 'plain' ? token.text : <span key={i} className={`token-${token.kind}`}>{token.text}</span>)}
     </>;
 

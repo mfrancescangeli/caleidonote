@@ -1,12 +1,12 @@
-import ScriptRunner, { toRepetition } from './ScriptRunner';
+import ScriptRunner, { createReader } from './ScriptRunner';
 import { beatsOf } from './writeBar';
-import { repetitions, run } from './runForTests';
+import { pieceRepetitions, repetitions, run } from './runForTests';
 import PatternGenerator from '../PatternGenerator';
 import TimeSignature from '../PaintElements/TimeSignature';
 import Bar from '../PaintElements/Bar';
 import Tie from '../PaintElements/Tie';
-import { scriptExamples } from '../savedPatterns';
-import { scriptCheatsheet } from '../syntaxExamples';
+import { codeExamples } from '../savedPatterns';
+import { codeCheatsheet } from '../syntaxExamples';
 
 // A bar as text: length in semiquavers, r for rests, - for ties, and spaces between beams or beats
 const show = items => items.filter(i => i.kind !== 'bar').map(i =>
@@ -139,12 +139,17 @@ describe('scripts', () =>
 
     it('all the examples can be played', () =>
     {
-        scriptExamples.forEach(({ text: code }) => expect(repetitions(code).length).toBeGreaterThanOrEqual(100));
-        scriptCheatsheet.forEach(({ entries }) => entries.forEach(({ snippets }) => snippets.forEach(({ text: code }) =>
+        codeExamples.forEach(({ text }) => expect(pieceRepetitions(text).length).toBeGreaterThanOrEqual(100));
+        codeCheatsheet.forEach(({ entries }) => entries.forEach(({ snippets }) => snippets.forEach(({ text: code, kind }) =>
         {
+            if (kind === 'pattern')
+            {
+                pieceRepetitions(code);
+                return;
+            }
             // on their own, except the ones that only prepare something
             const all = /^(bar|play|times|forever)/.test(code) || code.includes('\n') ? code : `${code}\nplay('C')`;
-            repetitions(all);
+            pieceRepetitions(`CDEG\n---\n${all}`);
         })));
     });
 
@@ -248,7 +253,7 @@ describe('the runner', () =>
         const worker = { postMessage: jest.fn(), terminate: jest.fn() };
         const onReady = jest.fn();
         const onError = jest.fn();
-        const runner = new ScriptRunner('', onReady, onError, () => worker);
+        const runner = new ScriptRunner('', onReady, onError, undefined, () => worker);
         worker.onmessage({ data: { type: 'ready' } });
         const send = error => worker.onmessage({ data: { type: 'music', items: music, error } });
         return { worker, onReady, onError, runner, send };
