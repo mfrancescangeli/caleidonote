@@ -486,6 +486,7 @@
 {
     .controls .slider
     {
+        flex-basis: 240px;
         padding-left: 14px;
     }
     .controls .slider > span
@@ -613,6 +614,17 @@
 .editorBar button
 {
     margin-right: 8px;
+}
+.editorReplay svg
+{
+    margin-right: 8px;
+}
+@media (min-width: 601px)
+{
+    .editorBar .editorReplay
+    {
+        display: none;
+    }
 }
 .editorBar .syntaxButton
 {
@@ -855,7 +867,12 @@
 }
 .controls .replayButton
 {
+    /* the same with and without a border, or what follows would move when it lights up */
+    box-sizing: border-box;
+    width: 48px;
     min-width: 0;
+    padding-left: 0;
+    padding-right: 0;
     margin-left: 8px;
 }
 .practiceBar .round > span

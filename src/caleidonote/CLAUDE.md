@@ -44,7 +44,7 @@ than the time that the device takes to make them heard (`latency`).
 
 | File | Role |
 |---|---|
-| `App.tsx` | Text box, controls and state; builds a new painter for every valid text. Music plays as it is typed, code waits for Replay. Play, Replay and practice mode: `play`, `replay`, `onTogglePlay` |
+| `App.tsx` | Text box, controls and state; builds a new painter when a text is played. Whatever is typed waits for Replay, settings too: `pinned` has the ones of the text that is playing (`isTextNew`). Play, Replay and practice mode: `play`, `replay`, `onTogglePlay` |
 | `piece.ts` | Splits the text into settings, music and code |
 | `practiceSettings.ts`, `Pin.tsx` | Settings that can be in the text, like `tempo: 120`. `App.settings()` has what counts: the user's own, then the ones of the text, then what was changed for now |
 | `Cheatsheet.tsx`, `syntaxExamples.ts` | Syntax panel, and its contents |

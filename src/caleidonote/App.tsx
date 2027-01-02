@@ -29,16 +29,6 @@ import ScriptRunner, { ScriptError } from './script/ScriptRunner';
 import { ParseError } from './pattern/types';
 import { bass, Clef } from './clefs';
 
-// The code without the numbers of its exercise
-function withoutExercise(code: string): string
-{
-    const found = findExercise(code);
-    return found ? `${code.slice(0, found.start)}exercise()${code.slice(found.end)}` : code;
-}
-
-// How long to wait, in milliseconds, before the code plays music that is being typed
-const typingPause = 500;
-
 type AppState = {
     // The user's own settings, the ones that the text has, and the ones of these that were changed for now.
     // See settings()
@@ -56,7 +46,7 @@ type AppState = {
     text: string,
     textError: ParseError | null,
     scriptError: ScriptError | null,
-    runCode: string | null,     // the code that was run last
+    playedSound: string,        // of the text that is playing: see soundOf
     showSyntax: boolean,
     painter: PainterNote | null,
     bars: number | null,        // of the round that is playing or has just finished
@@ -72,12 +62,10 @@ class App extends React.Component<{},AppState>
     private patternBox = React.createRef<HTMLTextAreaElement>();
     private cursorPlaced = false;
     private runner: ScriptRunner | null = null;
-    // the last one that could be played, and its text: see soundOf
+    // the last one that could be played
     private piece: Piece | null = null;
-    private playingSound = '';
     // whether the music that is being prepared starts as soon as it is ready
     private starts = false;
-    private typing: number | undefined;
     private sound = new Sound();
     private judge = new Judge();
 
@@ -104,7 +92,7 @@ class App extends React.Component<{},AppState>
             text: examples[0].text,
             textError: null,
             scriptError: null,
-            runCode: null
+            playedSound: ''
         }
     }
 
@@ -114,7 +102,8 @@ class App extends React.Component<{},AppState>
 
     componentDidMount()
     {
-        this.open(this.state.text);
+        // unless there was a draft to open: see LibraryBar
+        this.setState({}, () => this.piece || this.open(this.state.text));
     }
 
     componentWillUnmount()
@@ -124,7 +113,6 @@ class App extends React.Component<{},AppState>
 
     private stopScript = () =>
     {
-        window.clearTimeout(this.typing);
         if (this.runner)
         {
             this.runner.stop();
@@ -138,14 +126,15 @@ class App extends React.Component<{},AppState>
         this.stopScript();
         this.piece = piece;
         this.starts = starts;
-        this.setState({ scriptError: null, runCode: piece.code });
+        this.setState({ scriptError: null });
         const show = (source: Source) =>
         {
             const painter = new PainterNote(new PatternGenerator(addBars(source), undefined, this.clef()));
             this.setState(state =>
             {
                 const { practice, bars } = settingsOf(state);
-                return { painter, bars: practice ? bars : null, roundStatus: null, playing: this.starts || (!practice && state.playing) };
+                return { painter, bars: practice ? bars : null, roundStatus: null, playing: this.starts || (!practice && state.playing),
+                    ...(practice ? {} : this.withoutPractice(state)) } as AppState;
             });
         };
         if (piece.code === null)
@@ -166,7 +155,7 @@ class App extends React.Component<{},AppState>
         this.setState({ textError: result.ok ? null : result.error });
         if (result.ok)
         {
-            this.playingSound = soundOf(text);
+            this.setState(state => ({ ...this.withSettingsOf(text, state), playedSound: soundOf(text) }));
             this.play(result.piece, starts);
         }
         else if (starts && this.piece)
@@ -208,16 +197,14 @@ class App extends React.Component<{},AppState>
         return found && { ...found, start: codeStart + found.start, end: codeStart + found.end };
     }
 
-    // From the sliders. They change only its numbers, so it does not wait for Replay
+    // From the sliders
     private setExercise = (exercise: Exercise) =>
     {
         const found = this.foundExercise();
         if (found)
         {
             const { text } = this.state;
-            const after = text.slice(0, found.start) + writeExercise(exercise) + text.slice(found.end);
-            this.setState({ text: after });
-            this.playText(after);
+            this.onTextChange(text.slice(0, found.start) + writeExercise(exercise) + text.slice(found.end));
         }
     }
 
@@ -234,54 +221,36 @@ class App extends React.Component<{},AppState>
             const end = isAlone && text[found.end] === ';' ? found.end + 1 : found.end;
             // braces keep its names apart from the ones of the other code
             this.typeIn(box, { start: found.start, end, text: isAlone ? script : `{\n${script.replace(/^(?=.)/gm, '  ')}\n}` });
-            this.playText(this.state.text);
         }
     }
 
+    // What is typed counts when it is played, and not before: until then nothing changes, not even the music that is ready
     private onTextChange = (text: string) =>
     {
-        this.readPins(text);
-        this.startSound(text);
-        this.setState({ text });
-        window.clearTimeout(this.typing);
         const result = readPiece(text);
-        this.setState({ textError: result.ok ? null : result.error });
-        if (!result.ok || soundOf(text) === this.playingSound)
-        {
-            return;
-        }
-        if (result.piece.code === null)
-        {
-            this.playText(text);
-        }
-        // Code does something at every letter, so it waits for Replay. Music can play without it, if the code is the same,
-        // and so can the numbers of an exercise
-        else if (withoutExercise(result.piece.code) === withoutExercise(this.state.runCode || ''))
-        {
-            this.typing = window.setTimeout(() => this.playText(text), typingPause);
-        }
+        this.setState({ text, textError: result.ok ? null : result.error });
     }
 
-    // A control that was moved goes back to the text when its line changes
-    private readPins = (text: string) =>
+    // The settings that the text has count from now on. A control that was moved goes back to the text if its line has changed
+    private withSettingsOf = (text: string, { pinned: before, changed: changedBefore }: AppState) =>
     {
-        this.setState(({ pinned: before, changed: changedBefore }) =>
-        {
-            const pinned = readPracticeSettings(splitPiece(text).head, before).values;
-            const changed = { ...changedBefore };
-            practiceKeys.filter(key => pinned[key] !== before[key]).forEach(key => delete changed[key]);
-            return { pinned, changed };
-        });
+        const pinned = readPracticeSettings(splitPiece(text).head).values;
+        const changed = { ...changedBefore };
+        practiceKeys.filter(key => pinned[key] !== before[key]).forEach(key => delete changed[key]);
+        return { pinned, changed };
     }
 
-    // Only how it is practised: the music goes on
-    private setPracticeText = (text: string) =>
+    // Whether the text has something that is not played yet
+    private isTextNew = (): boolean =>
     {
-        this.onTextChange(text);
+        const { text, playedSound, pinned } = this.state;
+        const { values } = readPracticeSettings(splitPiece(text).head);
+        return soundOf(text) !== playedSound || practiceKeys.some(key => values[key] !== pinned[key]);
     }
 
     private onSettingsChange = (change: Partial<PracticeSettings>) =>
     {
+        const before = this.settings();
         this.setState(({ own, pinned, changed }) =>
         {
             const after = { own: { ...own }, changed: { ...changed } };
@@ -294,31 +263,66 @@ class App extends React.Component<{},AppState>
                 }
             });
             return after;
-        });
+        }, () => this.followPractice(before));
     }
 
+    private onUndoChanges = () =>
+    {
+        const before = this.settings();
+        this.setState({ changed: {} }, () => this.followPractice(before));
+    }
+
+    // After a control was used: practice mode gets ready or ends, and a round that has not started gets its new length
+    private followPractice = (before: PracticeSettings) =>
+    {
+        const { bars, roundStatus, playing, roundWaits } = this.state;
+        const now = this.settings();
+        if (before.practice && !now.practice)
+        {
+            // it goes on from there, without an end
+            this.setState(state => ({ bars: null, roundStatus: null, ...this.withoutPractice(state) }));
+        }
+        else if (now.practice && (!before.practice || (now.bars !== before.bars && !roundStatus && !playing && !roundWaits)) && bars !== now.bars)
+        {
+            this.writeAgain();
+        }
+    }
+
+    // The microphone stays on only if it was asked for
+    private withoutPractice = ({ checking, microphone, isListening }: AppState) =>
+        ({ roundWaits: false, microphone: microphone && checking === true, isListening: isListening && checking === true });
+
+    // It is the same value in the text and in the control, so there is nothing to play again
     private onTogglePin = (key: PracticeKey) =>
     {
         const value = this.settings()[key];
         const isPinned = this.state.pinned[key] !== undefined;
-        if (isPinned)
+        this.setState(({ own, pinned: pinnedBefore, changed: changedBefore }) =>
         {
-            // it stays as it is, but it is the user's own from now on
-            this.setState(({ own }) => ({ own: { ...own, [key]: value } }));
-        }
-        this.setPracticeText(writePracticeSetting(this.state.text, key, isPinned ? null : value));
+            const [pinned, changed] = [{ ...pinnedBefore }, { ...changedBefore }];
+            delete changed[key];
+            if (isPinned)
+            {
+                // it stays as it is, but it is the user's own from now on
+                delete pinned[key];
+                return { pinned, changed, own: { ...own, [key]: value } };
+            }
+            return { pinned: { ...pinned, [key]: value }, changed, own };
+        });
+        this.onTextChange(writePracticeSetting(this.state.text, key, isPinned ? null : value));
     }
 
     private onKeepChanges = () =>
     {
         const { changed } = this.state;
-        this.setPracticeText((Object.keys(changed) as PracticeKey[])
+        this.setState(({ pinned }) => ({ pinned: { ...pinned, ...changed }, changed: {} }));
+        this.onTextChange((Object.keys(changed) as PracticeKey[])
             .reduce((text, key) => writePracticeSetting(text, key, changed[key]!), this.state.text));
     }
 
     private onTogglePlay = () =>
     {
-        const { playing, roundWaits, roundStatus, text, runCode } = this.state;
+        const { playing, roundWaits, roundStatus, text } = this.state;
         if (playing || roundWaits)
         {
             this.starts = false;
@@ -326,14 +330,13 @@ class App extends React.Component<{},AppState>
             return;
         }
         const { practice } = this.settings();
-        const isNewCode = (splitPiece(text).code || '') !== (runCode || '');
-        if (practice && (roundStatus ? roundStatus.isOver : isNewCode))
+        if (practice && (roundStatus ? roundStatus.isOver : this.isTextNew()))
         {
             this.replay();
             return;
         }
         this.startSound(text);
-        if (!this.waitForMicrophone())
+        if (!this.waitForMicrophone(practice))
         {
             this.starts = true;
             this.setState({ playing: true });
@@ -343,14 +346,17 @@ class App extends React.Component<{},AppState>
     // From the beginning, with all that was changed in the text
     private replay = () =>
     {
+        const { text } = this.state;
         this.sound.start();
-        this.playText(this.state.text, !this.waitForMicrophone());
+        // with a mistake in the text, what was playing starts again
+        const { practice } = settingsOf(readPiece(text).ok ? { ...this.state, ...this.withSettingsOf(text, this.state) } : this.state);
+        this.playText(text, !this.waitForMicrophone(practice));
     }
 
     // In practice mode, whether it is needed and not ready: then the round starts when it is. See onListening
-    private waitForMicrophone = (): boolean =>
+    private waitForMicrophone = (practice: boolean): boolean =>
     {
-        if (!this.settings().practice || !this.isChecking() || this.state.isListening)
+        if (!practice || this.state.checking === false || this.state.isListening)
         {
             return false;
         }
@@ -442,23 +448,6 @@ class App extends React.Component<{},AppState>
         this.onSettingsChange({ ...change, ...(length === undefined ? {} : { bars: length }) });
     }
 
-    // The text can change these too, so this is not where the controls are
-    componentDidUpdate(prevProps: {}, prevState: AppState)
-    {
-        const { bars, roundStatus, playing, roundWaits, checking } = this.state;
-        const [before, now] = [settingsOf(prevState), settingsOf(this.state)];
-        if (before.practice && !now.practice)
-        {
-            // it goes on from there, without an end
-            this.setState({ bars: null, roundStatus: null, roundWaits: false,
-                ...(checking ? {} : { microphone: false, isListening: false }) } as AppState);
-        }
-        else if (now.practice && (!before.practice ? bars === null : now.bars !== before.bars && bars !== now.bars && !roundStatus && !playing && !roundWaits))
-        {
-            this.writeAgain();
-        }
-    }
-
     private onListening = (isListening: boolean) => {
         const { roundWaits } = this.state;
         this.setState({ isListening, roundWaits: false });
@@ -501,14 +490,7 @@ class App extends React.Component<{},AppState>
             ? { start: box.selectionStart, end: box.selectionEnd }
             : { start: text.length, end: text.length };
         const edit = insertSnippet(text, selection, snippet);
-        const hadCode = hasCode(text);
         this.typeIn(box, edit);
-        // code waits for Replay while it is written, but an example that was picked can be heard at once
-        if (snippet.kind === 'pattern' ? hasCode(snippet.text) : snippet.kind === 'code' && !hadCode)
-        {
-            this.startSound(box.value);
-            this.playText(box.value);
-        }
     }
 
     private typeIn = (box: HTMLTextAreaElement, edit: Edit) => {
@@ -527,11 +509,11 @@ class App extends React.Component<{},AppState>
 
     render()
     {
-        const { text, textError, painter, showSyntax, scriptError, runCode, pinned, changed,
+        const { text, textError, painter, showSyntax, scriptError, playedSound, pinned, changed,
             showOptions, options, microphone, bars, roundStatus, roundWaits } = this.state;
         const { tempo, swing, metronome, backbeats, playNotes, playChords, hideNotes, practice, bars: length } = this.settings();
         const isStarted = this.state.playing || roundWaits;
-        const isNewCode = withoutExercise(splitPiece(text).code || '') !== withoutExercise(runCode || '');
+        const isNew = textError === null && this.isTextNew();
         const { code, codeLine } = splitPiece(text);
         const isCode = hasCode(text);
         const found = findExercise(code || '');
@@ -553,7 +535,7 @@ class App extends React.Component<{},AppState>
                 <LibraryBar text={text} canSave={textError === null} onLoad={this.onLoad}/>
                 <div className="controls">
                     <Button variant="contained" color="primary" onClick={this.onTogglePlay} aria-label={isStarted ? 'Pause' : 'Play'} title={isStarted ? 'Pause' : 'Play'}>{isStarted ? <FaPause/> : <FaPlay/>}</Button>
-                    <Button className="replayButton" variant={isNewCode ? 'contained' : 'outlined'} color="primary" onClick={this.replay} aria-label="Replay"
+                    <Button className="replayButton" variant={isNew ? 'contained' : 'outlined'} color="primary" onClick={this.replay} aria-label="Replay"
                         title="Replay from the beginning, with your changes (Ctrl+Enter)"><FaRedoAlt/></Button>
                     <SimpleSlider name="Speed" min={minTempo} max={maxTempo} step={1} value={tempo} shown={`${tempo} BPM`} onChange={this.onBpmChange}/>
                     {pin('tempo')}
@@ -569,12 +551,12 @@ class App extends React.Component<{},AppState>
                     <PracticeBar pin={pin} practice={{ practice, hideNotes, checking: this.isChecking(), length }} playing={this.state.playing} bars={bars}
                         round={roundStatus} isWaiting={roundWaits} onChange={this.onPracticeChange}/>
                     {microphone && <HearingPanel key={this.state.listenAttempt} judge={this.judge}
-                        piece={soundOf(text)} length={length}
+                        piece={playedSound} length={length}
                         bars={bars} round={roundStatus} bpm={tempo} onListening={this.onListening}
                         transpose={instruments[options.instrument].semitones}
                         isBass={instruments[options.instrument].clef === bass} hearsApp={this.state.playing && (playNotes || playChords)}/>}
                 </section>
-                <Changes pinned={pinned} changed={changed} onBack={() => this.setState({ changed: {} })} onKeep={this.onKeepChanges}/>
+                <Changes pinned={pinned} changed={changed} onBack={this.onUndoChanges} onKeep={this.onKeepChanges}/>
                 {/* below the options: its height follows the zoom, and would move them during a drag */}
                 {painter && <Scroller zoom={options.zoom} bpm={tempo} playing={this.state.playing} painter={painter}
                     sound={this.sound} metronome={metronome} backbeats={backbeats}
@@ -583,6 +565,8 @@ class App extends React.Component<{},AppState>
                     bars={bars} onRound={this.onRound}
                     judge={microphone ? this.judge : null} hideNotes={hideNotes} transpose={instruments[options.instrument].semitones}/>}
                 <div className="editorBar">
+                    {/* on a phone the other one is far from here */}
+                    {isNew && <Button className="editorReplay" variant="contained" color="primary" onClick={this.replay}><FaRedoAlt/>Replay</Button>}
                     <Button className="syntaxButton" color="primary" onClick={this.onToggleSyntax} aria-expanded={showSyntax}>
                         {showSyntax ? "Hide syntax" : "Syntax"}
                     </Button>
@@ -592,8 +576,7 @@ class App extends React.Component<{},AppState>
                     label="Text"
                     text={text}
                     error={error}
-                    hint={isNewCode ? "Press Replay (Ctrl+Enter) to play the new code"
-                        : `Changes ${isCode ? 'to the music ' : ''}${practice ? 'show' : 'play'} as you type${isCode ? '. For the code, press Replay (Ctrl+Enter)' : ''}`}
+                    hint={isNew ? 'Press Replay (Ctrl+Enter) to hear your changes' : 'Changes wait for Replay (Ctrl+Enter)'}
                     inputRef={this.patternBox}
                     onChange={this.onTextChange}
                     onFocus={this.onPatternFocus}
