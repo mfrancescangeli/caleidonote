@@ -1,4 +1,4 @@
-import { exerciseScript, levels, maxLevel, minBeats, readExercise, writeExercise } from './exercise';
+import { exerciseScript, findExercise, levels, maxLevel, minBeats, readOldExercise, writeExercise } from './exercise';
 import { exerciseExamples } from './savedPatterns';
 import { parseNote } from './pattern/parsePattern';
 import { toTone } from './pattern/music';
@@ -11,12 +11,53 @@ const notesOf = items => [].concat(...items.map(i => i.events.filter(e => !e.res
 it('describes every level', () =>
     Object.values(levels).forEach(({ about }) => expect(about.length).toBe(maxLevel)));
 
-it('is saved and read again, whatever is in the text', () =>
+it('is written in the code and found again', () =>
 {
-    exerciseExamples.forEach(({ text }) => expect(writeExercise(readExercise(text))).toBe(text));
-    expect(readExercise(writeExercise({ ...hardest, beats: 3, signature: false }))).toEqual({ ...hardest, beats: 3, signature: false });
-    expect(readExercise('')).toEqual(easiest);
-    expect(readExercise('rhythm: 99\nnotes: 0\nbeats: 1\nkeys: x')).toEqual({ ...easiest, rhythm: 5, beats: minBeats });
+    exerciseExamples.forEach(({ text }) => expect(text).toBe(`---\n${writeExercise(findExercise(text).exercise)};`));
+    const other = { ...hardest, beats: 3, signature: false };
+    expect(findExercise(`// exercise({})\nplay('exercise()'); ${writeExercise(other)};`)).toMatchObject({ exercise: other, start: 36 });
+    expect(findExercise('exercise()').exercise).toEqual(easiest);
+    expect(findExercise('exercise({\n  notes: 2,\n})').exercise).toEqual({ ...easiest, notes: 2 });
+    ['', 'exercise({ notes: 6 })', 'exercise({ notes: pick([1, 2]) })', 'exercise({ note: 1 })', 'exercise(x)', 'exercise({ signature: 1 })', 'myexercise({})']
+        .forEach(code => expect(findExercise(code)).toBe(null));
+});
+
+it('is read from how it used to be saved', () =>
+{
+    expect(readOldExercise('')).toEqual(easiest);
+    expect(readOldExercise('rhythm: 99\nnotes: 0\nbeats: 1\nkeys: x\nsignature: no')).toEqual({ ...easiest, rhythm: 5, beats: minBeats, signature: false });
+});
+
+it('plays the same as all of its code', () =>
+{
+    const play = code =>
+    {
+        // the same random numbers for both
+        let seed = 1;
+        const random = jest.spyOn(Math, 'random').mockImplementation(() => (seed = seed * 16807 % 2147483647) / 2147483647);
+        const { items, error } = run(code);
+        random.mockRestore();
+        expect(error).toBe(undefined);
+        return items.slice(0, 100).map(({ line, ...item }) => item);
+    };
+    // the first time, reading where an error was loads source maps, which takes random numbers too
+    play("play('C')");
+    [1, 2, 3, 4, 5].forEach(level => [1, 5].forEach(other =>
+    {
+        const exercise = { rhythm: other, notes: level, keys: 3, range: level, beats: 2 + other % 3, signature: level > 1 };
+        const expected = play(exerciseScript(exercise));
+        const found = play(writeExercise(exercise));
+        // what set() changed is in the options of both
+        expect(found).toEqual(expected);
+    }));
+});
+
+it('goes with other code, and explains what is wrong', () =>
+{
+    const { items } = run("exercise({ beats: 3 });\nplay('C');\nbar('x16');");
+    expect(items.slice(16, 18).map(i => [i.kind, i.options.meter])).toEqual([['play', '4/4'], ['bar', '4/4']]);
+    expect(run('exercise({ notes: 7 })').error.message).toBe('exercise needs notes to be a whole number from 1 to 5');
+    expect(run('exercise({ note: 1 })').error.message).toContain('Unknown option "note"');
 });
 
 it('starts with steps on the white keys, in one octave', () =>

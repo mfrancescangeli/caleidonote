@@ -806,3 +806,9 @@
         white-space: nowrap;
     }
 }
+
+/* the sliders for the exercise in the text, above it */
+.exercise
+{
+    margin-bottom: 10px;
+}

@@ -1,7 +1,8 @@
-import { writeExercise } from './exercise';
+import { readOldExercise, writeExercise } from './exercise';
+import { withPracticeOf } from './piece';
 
-// The text has everything: see piece.ts. The one of an exercise has its numbers instead of music and code: see exercise.ts
-export type NamedPattern = { name: string, text: string, kind?: 'exercise' };
+// The text has everything: see piece.ts
+export type NamedPattern = { name: string, text: string };
 
 const storageKey = 'caleidonote.patterns';
 
@@ -36,7 +37,7 @@ export const examples: NamedPattern[] =
 ];
 
 const exercise = (name: string, rhythm: number, notes: number, keys: number, range: number, beats = 4): NamedPattern =>
-    ({ name, kind: 'exercise', text: writeExercise({ rhythm, notes, keys, range, beats, signature: true }) });
+    ({ name, text: `---\n${writeExercise({ rhythm, notes, keys, range, beats, signature: true })};` });
 
 export const exerciseExamples: NamedPattern[] =
 [
@@ -49,56 +50,9 @@ export const exerciseExamples: NamedPattern[] =
     exercise('7. Everything at once', 5, 5, 5, 5),
 ];
 
-// with a part in code
+// with a part in code. Most of them use the music above it, each in a different way
 export const codeExamples: NamedPattern[] =
 [
-    {
-        name: 'Random rhythms on one note',
-        text: [
-            '---',
-            '// each rhythm is one beat: x is a note, z a rest,',
-            '// and the numbers are lengths in semiquavers',
-            "const rhythms = ['x4', 'x2x', 'x2x1x', 'xxx2', 'xx2x1', 'x3x1', 'z2x', 'xxxx'];",
-            '',
-            'bar(fillBar(rhythms));',
-        ].join('\n')
-    },
-    {
-        name: 'Syncopated lines',
-        text: [
-            '---',
-            '// how often each rhythm comes up. x3 and x6 go across the beats',
-            "const rhythms = { 'x4': 2, 'x2': 3, 'x3': 3, 'x6': 1, 'x1x': 2, 'z2': 1, '(3x2xx': 1 };",
-            '// goes up and down this list, at most 2 places at a time',
-            "const melody = walk('C D E F G A B c d e f g', 2);",
-            '',
-            'forever(() => bar(fillBar(rhythms), melody));',
-        ].join('\n')
-    },
-    {
-        name: 'ii-V-I lines in random keys',
-        text: [
-            'swing: medium',
-            '---',
-            "const rhythms = { 'x2x': 5, 'x4': 1, 'x2x1x': 1, '(3x2xx': 1, 'z2x': 1 };",
-            '// four bars, then again in another key',
-            "const solo = line(() => chords('Dm7 G7 Cmaj7 Cmaj7', random(-5, 6)));",
-            '',
-            'forever(() => bar(fillBar(rhythms), solo));',
-        ].join('\n')
-    },
-    {
-        name: 'Random chords',
-        text: [
-            '---',
-            "const rhythms = { 'x2x': 4, 'x4': 2, 'xx2x1': 1, 'x3x1': 1 };",
-            '// approach: how often the note before a chord note leads into it',
-            '// chromatic: how often it does so by a semitone',
-            "const solo = line(() => randomChord('maj7 m7 7'), { range: \"C a\", approach: 0.8, chromatic: 0.5 });",
-            '',
-            'forever(() => bar(fillBar(rhythms), solo));',
-        ].join('\n')
-    },
     {
         name: 'My licks, in random keys',
         text: [
@@ -114,14 +68,107 @@ export const codeExamples: NamedPattern[] =
         ].join('\n')
     },
     {
+        name: 'A lick, and a new answer every time',
+        text: [
+            'swing: medium',
+            'key: chromatic shuffle',
+            '',
+            'lick = "Cm7" C2_EGF _E2C4z2 |',
+            'scale = C D _E F G A _B c d _e',
+            '---',
+            'play(lick);',
+            '// the answer: one bar made up with the notes of the scale',
+            "const rhythms = { 'x2x': 4, 'x4': 2, 'z2x': 1, '(3x2xx': 1 };",
+            "bar(fillBar(rhythms), walk(scale, 2), { chord: 'Cm7' });",
+        ].join('\n')
+    },
+    {
+        name: 'A lick, forwards, backwards and mixed',
+        text: [
+            'key: fourths',
+            'lick = C D E G A c d e',
+            '---',
+            "const quavers = 'x2xxx x2xxx';",
+            'bar(quavers, lick);',
+            'bar(quavers, notesOf(lick).reverse());',
+            'bar(quavers, shuffle(notesOf(lick)));',
+        ].join('\n')
+    },
+    {
+        name: 'ii-V-I lines in random keys',
+        text: [
+            'swing: medium',
+            '% change these to play on other chords',
+            'changes = "Dm7" | "G7" | "Cmaj7" | "Cmaj7" |',
+            '---',
+            "const rhythms = { 'x2x': 5, 'x4': 1, 'x2x1x': 1, '(3x2xx': 1, 'z2x': 1 };",
+            '// all of the changes, then again in another key',
+            'const solo = line(() => chords(changes, random(-5, 6)));',
+            '',
+            'forever(() => bar(fillBar(rhythms), solo));',
+        ].join('\n')
+    },
+    {
+        name: 'Diminished scale, new every time',
+        text: [
+            'key: chromatic shuffle',
+            'scale = C D _E F ^F ^G A B c',
+            '---',
+            "const rhythms = { 'x2x': 4, 'x4': 1, 'xxxx': 1 };",
+            '// up and down the scale, 1 or 2 notes at a time',
+            'const melody = walk(scale, 2);',
+            '// two bars in each key',
+            "times(2, () => bar(fillBar(rhythms), melody, { chord: 'Cdim7' }));",
+        ].join('\n')
+    },
+    {
+        name: 'Syncopated lines',
+        text: [
+            'scale = C D E F G A B c d e f g',
+            '---',
+            '// how often each rhythm comes up. x3 and x6 go across the beats',
+            "const rhythms = { 'x4': 2, 'x2': 3, 'x3': 3, 'x6': 1, 'x1x': 2, 'z2': 1, '(3x2xx': 1 };",
+            '// goes up and down the scale, at most 2 places at a time',
+            'const melody = walk(scale, 2);',
+            '',
+            'forever(() => bar(fillBar(rhythms), melody));',
+        ].join('\n')
+    },
+    {
+        name: 'Random rhythms on one note',
+        text: [
+            '% with more notes, they are played in turn',
+            'note = B',
+            '---',
+            '// each rhythm is one beat: x is a note, z a rest,',
+            '// and the numbers are lengths in semiquavers',
+            "const rhythms = ['x4', 'x2x', 'x2x1x', 'xxx2', 'xx2x1', 'x3x1', 'z2x', 'xxxx'];",
+            '',
+            'bar(fillBar(rhythms), note);',
+        ].join('\n')
+    },
+    {
         name: 'Changing meters',
         text: [
+            'scale = G A B c d e f g',
             '---',
             "set({ meter: pick('4/4 3/4 6/8 7/8') });",
-            "const notes = walk('G A B c d e f g');",
+            'const melody = walk(scale);',
             '',
             '// two bars in each meter',
-            "times(2, () => bar(fillBar({ 'x2': 4, 'x4': 2, 'x1x': 2, 'x6': 1 }), notes));",
+            "times(2, () => bar(fillBar({ 'x2': 4, 'x4': 2, 'x1x': 2, 'x6': 1 }), melody));",
+        ].join('\n')
+    },
+    {
+        name: 'Random chords, only code',
+        text: [
+            '---',
+            "const rhythms = { 'x2x': 4, 'x4': 2, 'xx2x1': 1, 'x3x1': 1 };",
+            '// approach: how often the note before a chord note leads into it',
+            '// chromatic: how often it does so by a semitone',
+            "const solo = line(() => randomChord('maj7 m7 7'), { range: 'C a', approach: 0.8, chromatic: 0.5 });",
+            '',
+            'forever(() => bar(fillBar(rhythms), solo));',
         ].join('\n')
     },
 ];
@@ -131,10 +178,14 @@ function isNamedPattern(value: any): value is NamedPattern
     return !!value && typeof value.name === 'string' && typeof value.text === 'string';
 }
 
-// Scripts used to be another kind, with only code
-function fromScript(pattern: NamedPattern): NamedPattern
+// Scripts and exercises used to be other kinds: only code, and only numbers
+function fromOldKind({ name, text, kind }: NamedPattern & { kind?: string }): NamedPattern
 {
-    return (pattern.kind as string) === 'script' ? { name: pattern.name, text: `---\n${pattern.text}` } : pattern;
+    return {
+        name,
+        text: kind === 'script' ? `---\n${text}`
+            : kind === 'exercise' ? withPracticeOf(text, `---\n${writeExercise(readOldExercise(text))};`) : text
+    };
 }
 
 export function loadPatterns(): NamedPattern[]
@@ -142,7 +193,7 @@ export function loadPatterns(): NamedPattern[]
     try
     {
         const stored = JSON.parse(window.localStorage.getItem(storageKey) || '[]');
-        return Array.isArray(stored) ? stored.filter(isNamedPattern).map(fromScript) : [];
+        return Array.isArray(stored) ? stored.filter(isNamedPattern).map(fromOldKind) : [];
     }
     catch (e)
     {

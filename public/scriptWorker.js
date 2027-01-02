@@ -2,7 +2,7 @@
 // It only decides what to play, and sends it as plain data: writing it as music is up to the page.
 // See src/caleidonote/script/README.md. This file is not compiled: it must be plain JavaScript.
 //
-// From the page: { type: 'start', url } with the script, then { type: 'more' } whenever it needs music.
+// From the page: { type: 'start', url, library } with the script and how to play exercises, then { type: 'more' } whenever it needs music.
 // To the page: { type: 'ready' }, then one { type: 'music', items, error? } for each request.
 (function (scope)
 {
@@ -15,6 +15,7 @@
     let settings;       // what set() changed
     let loop;           // the function given to forever()
     let inLoop = false;
+    let playExercise;
     let items = [];
     let itemsInRun = 0;
     let pass = 0;       // how many times it started again
@@ -32,6 +33,20 @@
             throw new Error(what + ' needs a list, like \'C D E\' or [\'C\', \'D\', \'E\']');
         }
         return list;
+    }
+
+    // The same for notes, which can also be music, like '"C" CD E4 |': only its notes count, and the ones that
+    // are held by a tie count once
+    function toNotes(value, what)
+    {
+        const text = typeof value !== 'string' ? '' : value.replace(/^\s*L\s*:.*$/gm, '').replace(/^\s*\w+\s*=/gm, '')
+            .replace(/"[^"]*"|\|\]?|\(\d/g, ' ');
+        if (!/^(?:\s|(?:(?:\^{1,2}|_{1,2})?[A-Ga-g][,']*|z)[\d/]*-?)+$/.test(text))
+        {
+            return toList(value, what);
+        }
+        const found = text.match(/(?:\^{1,2}|_{1,2})?[A-Ga-g][,']*[\d/]*-?/g) || [];
+        return toList(found.filter((note, i) => i === 0 || !found[i - 1].endsWith('-')).map(note => note.replace(/[\d/-]/g, '')), what);
     }
 
     // [value, weight] for each choice. An object gives the weights: { 'x4': 3, 'x2x2': 1 }
@@ -297,9 +312,11 @@
     // The chords of one bar: one, or several that share it
     const toChordBar = value => (Array.isArray(value) ? value : [value]).map(toChord);
 
-    // 'Dm7 G7' is two bars, 'Dm7 G7 | Cmaj7' too: with bar lines, the chords between them share the bar
+    // 'Dm7 G7' is two bars, 'Dm7 G7 | Cmaj7' too: with bar lines, the chords between them share the bar.
+    // In music, like '"Dm7" DFAc | "G7" B4 |', only the chords count
     function parseChords(text, semitones)
     {
+        text = text.includes('"') ? text.match(/"[^"]*"|\|/g).join(' ').replace(/"/g, '') : text;
         const bars = text.includes('|') ? text.split('|').filter(part => part.trim()) : toList(text, 'chords');
         const result = bars.map(part => part.trim().split(/\s+/).map(name => parseChord(name, semitones)));
         return result.map(inBar => inBar.length === 1 ? inBar[0] : inBar);
@@ -627,10 +644,13 @@
             return Array.from({ length: count }, (_, i) => what(i));
         },
 
+        // The notes of some music, as a list
+        notesOf: music => toNotes(music, 'notesOf'),
+
         // A function that gives one note at a time, never more than some places away in the list
         walk: (notes, furthest = 2) =>
         {
-            const list = toList(notes, 'walk');
+            const list = toNotes(notes, 'walk');
             let at = -1;
             return () =>
             {
@@ -726,7 +746,7 @@
                     ? toList(used.chord, 'chord').map(toChord) : toChordBar(used.chord), meter);
             }
 
-            const list = typeof notes === 'function' ? null : toList(notes, 'bar');
+            const list = typeof notes === 'function' ? null : toNotes(notes, 'bar');
             let count = 0;
             let tiedNote = openTie && openTie.note;
             const events = [];
@@ -825,6 +845,15 @@
             emit({ kind: 'play', text, options: Object.assign({}, settings, readOptions(options)) });
         },
 
+        // Music made from a few numbers: the page sends how, see src/caleidonote/exercise.ts
+        exercise: numbers =>
+        {
+            const before = Object.assign({}, settings);
+            playExercise(numbers);
+            // its meter is only for itself
+            settings = before;
+        },
+
         // Options for everything that follows
         set: options => { Object.assign(settings, readOptions(options)); },
 
@@ -899,6 +928,8 @@
         if (data.type === 'start')
         {
             scriptUrl = data.url;
+            const names = Object.keys(api);
+            playExercise = new Function(...names, data.library)(...names.map(name => api[name]));
             // Defines userScript. A mistake in the syntax is not caught here: the page gets it, with its line
             scope.importScripts(scriptUrl);
         }

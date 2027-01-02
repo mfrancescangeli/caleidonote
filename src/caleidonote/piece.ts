@@ -1,4 +1,3 @@
-import { exerciseScript, readExercise } from './exercise';
 import { parsePattern } from './pattern/parsePattern';
 import { nameLine } from './pattern/names';
 import { ParseError, Pattern } from './pattern/types';
@@ -101,12 +100,6 @@ export function readPiece(text: string): PieceResult
     }
     const result = parsePattern(music, !isCode);
     return result.ok ? { ok: true, piece: { pattern: result.pattern, code: isCode ? code : null, music: namedMusic(music) } } : result;
-}
-
-// The text of an exercise is its numbers, with the practice settings above
-export function readExercisePiece(text: string): Piece
-{
-    return { pattern: { groups: [], lick: [], signature: null }, code: exerciseScript(readExercise(text)), music: {} };
 }
 
 // Two texts with the same one sound the same: only how they are practised changes

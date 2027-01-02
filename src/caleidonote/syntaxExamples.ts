@@ -104,6 +104,17 @@ export const codeCheatsheet: Section[] =
             entry('code', ['play(music);'], 'all the music. The settings above it change every time the code starts again'),
             entry('pattern', ['one = CDEG c4 |\ntwo = c2BG E4 |\n---\nplay(pick([one, two]));'], 'music with a name, to choose from'),
             entry('code', ['play(music, { transpose: random(-5, 6) });'], 'the same, somewhere else'),
+            entry('code', ["bar('x4 x4 x4 x4', music);", 'walk(music, 2)'], 'only its notes, with another rhythm or in another order'),
+            entry('code', ['notesOf(music)', 'shuffle(notesOf(music))', 'notesOf(music).reverse()'], 'its notes as a list: as they are, mixed, backwards'),
+            entry('pattern', ["changes = \"Dm7\" | \"G7\" | \"Cmaj7\" |\n---\nconst solo = line(changes);\nforever(() => bar(fillBar('x2x x4'), solo));"],
+                'only its chords, to play something on them'),
+        ]
+    },
+    {
+        title: 'Exercises',
+        entries: [
+            entry('pattern', ['---\nexercise({ rhythm: 2, notes: 1, keys: 2, range: 1 });'], 'made up from a few numbers, from 1 to 5. Sliders change them'),
+            entry('code', ['exercise({ rhythm: 3, notes: 3, keys: 1, range: 2, beats: 3, signature: false });'], 'also how many crotchets in a bar, and no key signature'),
         ]
     },
     {

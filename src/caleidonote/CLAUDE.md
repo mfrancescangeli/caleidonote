@@ -50,7 +50,7 @@ than the time that the device takes to make them heard (`latency`).
 | `Cheatsheet.tsx`, `syntaxExamples.ts` | Syntax panel, and its contents |
 | `CodeEditor.tsx`, `Highlighted.tsx`, `highlight.ts` | The text box, with syntax colours. New functions for the code go in `script/names.ts` too |
 | `theme.ts`, `App.css` | Colours: the score is drawn with the ones in `theme.ts` |
-| `exercise.ts`, `ExercisePanel.tsx` | Exercises: a few difficulty numbers that are turned into code. Practice settings can be above the numbers. Levels are lists in `exercise.ts` |
+| `exercise.ts`, `ExercisePanel.tsx` | `exercise({ rhythm: 3, ... })` in the code: music from a few difficulty numbers, with sliders that change them in the text. Levels are lists in `exercise.ts`, which also has the code of it, sent to the worker |
 | `insertSnippet.ts` | Where a clicked example goes in the pattern text |
 | `PatternLibrary.tsx` | Load, save and delete controls, at the top of the page |
 | `savedPatterns.ts` | Built-in examples (the first is the default) and saved patterns, in `localStorage` |

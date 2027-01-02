@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { exerciseLibrary } from '../exercise';
 import { declareMusic, readPiece } from '../piece';
 import { createReader } from './ScriptRunner';
 
@@ -16,7 +17,7 @@ export function run(code)
         scope.userScript = () => new Function(...names, code)(...names.map(name => scope[name]));
     };
     new Function('self', workerSource)(scope);
-    scope.onmessage({ data: { type: 'start', url: 'blob:script' } });
+    scope.onmessage({ data: { type: 'start', url: 'blob:script', library: exerciseLibrary } });
     return sent.pop();
 }
 export const repetitions = code =>

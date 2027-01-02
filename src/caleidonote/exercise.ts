@@ -1,4 +1,5 @@
-// Exercises are scripts written from a few numbers: the higher, the harder
+// Exercises are code written from a few numbers: the higher, the harder. In the text they are one line, like
+// exercise({ rhythm: 3, notes: 2, keys: 1, range: 1 }), and sliders change its numbers
 
 export type Level = 'rhythm' | 'notes' | 'keys' | 'range';
 export type Exercise = { [level in Level]: number } & { beats: number, signature: boolean };
@@ -52,6 +53,7 @@ const progressions = [
     { chords: '[[ii, V], [iii, vi], [ii, V], I]', approach: 1, chromatic: 0.8 },
 ];
 
+// All of the code that an exercise stands for, to change more than its numbers
 export function exerciseScript(exercise: Exercise): string
 {
     const range = `"${ranges[exercise.range - 1]}"`;
@@ -94,16 +96,98 @@ export function exerciseScript(exercise: Exercise): string
 }
 
 const levelNames = Object.keys(levels) as Level[];
+export const easiest: Exercise = { rhythm: 1, notes: 1, keys: 1, range: 1, beats: 4, signature: true };
 
-// As it is saved
+// exercise({ rhythm: 1 ... }) in the code plays the same as exerciseScript: this is how. The worker makes it a function of
+// its own, with everything that scripts can use. It is made of the same lists, and a test checks that both do the same
+export const exerciseLibrary = `
+const levelNames = ${JSON.stringify(levelNames)};
+const easiest = ${JSON.stringify(easiest)};
+const allRhythms = [${rhythms.join(', ')}];
+const allKeys = ${JSON.stringify(keys)};
+const ranges = ${JSON.stringify(ranges)};
+const leaps = ${JSON.stringify(leaps)};
+const progressions = [${progressions.map(({ chords, approach, chromatic }) =>
+    `{ phrase: ([I, ii, iii, IV, V, vi]) => ${chords}, approach: ${approach}, chromatic: ${chromatic} }`).join(', ')}];
+
+return (numbers = {}) =>
+{
+    const exercise = Object.assign({}, easiest, numbers);
+    const unknown = Object.keys(exercise).find(name => !(name in easiest));
+    if (unknown)
+    {
+        throw new Error('Unknown option "' + unknown + '" for exercise. There are: ' + Object.keys(easiest).join(', '));
+    }
+    const check = (name, min, max) =>
+    {
+        if (!Number.isInteger(exercise[name]) || exercise[name] < min || exercise[name] > max)
+        {
+            throw new Error('exercise needs ' + name + ' to be a whole number from ' + min + ' to ' + max);
+        }
+    };
+    levelNames.forEach(name => check(name, 1, ${maxLevel}));
+    check('beats', ${minBeats}, ${maxBeats});
+
+    const { rhythm, notes, beats, signature } = exercise;
+    const range = ranges[exercise.range - 1];
+    set({ meter: beats + '/4' });
+    const rhythms = allRhythms[rhythm - 1];
+    const keys = shuffle(allKeys[exercise.keys - 1]);
+    // four bars in each key. Ties do not go to the next one
+    const playKey = (key, melody) => times(4, i => bar(fillBar(rhythms), melody, Object.assign(
+        signature ? { signature: key } : {}, rhythm >= ${tiesFrom} ? { tie: i < 3 && chance(0.4) } : {})));
+    if (notes <= leaps.length)
+    {
+        keys.forEach(key => playKey(key, walk(scaleIn(key, range), leaps[notes - 1])));
+        return;
+    }
+    const { phrase, approach, chromatic } = progressions[notes - 1 - leaps.length];
+    const phrases = keys.map(key => phrase(chordsIn(key)));
+    const solo = line([].concat(...phrases), { range, approach, chromatic });
+    keys.forEach(key => playKey(key, solo));
+};`;
+
+// As it is in the code. What is as usual is left out
 export function writeExercise(exercise: Exercise): string
 {
-    return levelNames.map(name => `${name}: ${exercise[name]}`)
-        .concat(`beats: ${exercise.beats}`, `signature: ${exercise.signature ? 'yes' : 'no'}`).join('\n');
+    const numbers = levelNames.map(name => `${name}: ${exercise[name]}`)
+        .concat(exercise.beats === easiest.beats ? [] : `beats: ${exercise.beats}`, exercise.signature ? [] : 'signature: false');
+    return `exercise({ ${numbers.join(', ')} })`;
 }
 
-// What is missing or impossible gets the easiest value
-export function readExercise(text: string): Exercise
+export type FoundExercise = { exercise: Exercise, start: number, end: number };
+
+// The first exercise in some code, and where it is. null if there is none that sliders could show: its values must be written there
+export function findExercise(code: string): FoundExercise | null
+{
+    // comments and strings are skipped
+    const expression = /\/\/.*|\/\*[^]*?\*\/|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\[^]|[^`\\])*`|\bexercise\(\s*(?:\{([^{}]*)\}\s*)?\)/g;
+    for (let m = expression.exec(code); m; m = expression.exec(code))
+    {
+        if (!m[0].startsWith('exercise'))
+        {
+            continue;
+        }
+        const exercise = { ...easiest };
+        const isRead = (m[1] || '').split(',').filter((part, i, all) => part.trim() || i < all.length - 1).every(part =>
+        {
+            const value = /^\s*(\w+)\s*:\s*(\d+|true|false)\s*$/.exec(part);
+            const name = value && value[1] as keyof Exercise;
+            if (!value || !name || !easiest.hasOwnProperty(name) || (name === 'signature') !== /^[tf]/.test(value[2]))
+            {
+                return false;
+            }
+            const number = Number(value[2]);
+            Object.assign(exercise, { [name]: name === 'signature' ? value[2] === 'true' : number });
+            return name === 'signature' || (name === 'beats' ? number >= minBeats && number <= maxBeats : number >= 1 && number <= maxLevel);
+        });
+        return isRead ? { exercise, start: m.index, end: m.index + m[0].length } : null;
+    }
+    return null;
+}
+
+// Exercises used to be saved as lines like "rhythm: 3". What is missing or impossible gets the easiest value
+export function readOldExercise(text: string): Exercise
 {
     const number = (name: string, min: number, max: number, otherwise: number) =>
     {

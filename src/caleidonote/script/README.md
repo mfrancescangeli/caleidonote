@@ -14,7 +14,18 @@ can choose from the music above, or make up something new every time.
 Music with a name goes on until the next name, and starts again from the length of `L:`. `music` is all of it.
 `key`, `mode`, `move` and `transpose` above the code move everything it plays, `bar` too. They take their
 next value every time the code starts again, or what is in `forever` does. An option in the code replaces the
-value above. `signature` holds for everything too. The code can also be all there is:
+value above. `signature` holds for everything too. The code can also be all there is, see below.
+
+Wherever notes are needed, as in `bar` and `walk`, music gives its notes, without their lengths. Where chords are
+needed, as in `chords` and `line`, it gives its chords. So both can be written above:
+
+    scale = C D E F G A B c
+    changes = "Dm7" | "G7" | "Cmaj7" |
+    ---
+    const melody = walk(scale);
+    const solo = line(changes);
+
+Without any music:
 
     ---
     const rhythms = { 'x4': 2, 'x2x': 2, 'x3': 1, 'x1': 1 };
@@ -29,8 +40,10 @@ Without `forever`, all of the code is repeated.
 | `play(pattern, options)` | plays a pattern once (the first value of each of its settings) |
 | `fillBar(rhythms)` | random rhythms that fill one bar exactly |
 | `pick(list)` | one of them. `{ a: 3, b: 1 }` gives a three times as often |
+| `notesOf(music)` | its notes, as a list: to `shuffle`, `.reverse()`... |
 | `walk(notes, furthest)` | notes for `bar` that move at most that many places in the list each time |
 | `random(from, to)`, `chance(p)`, `shuffle(list)`, `times(n, function)` | |
+| `exercise({ rhythm: 3, notes: 2, keys: 1, range: 1 })` | music made from a few numbers, 1 to 5, in the keys of its level, four bars in each. Also `beats` (2 to 6) and `signature: false`. The app shows sliders for the first one: see `exercise.ts` |
 | `set(options)` | options for everything after it |
 | `chords('Dm7 G7 Cmaj7', semitones)` | chords by name, one for each bar. `'Dm7 G7 \| Cmaj7'` puts two in the first bar. `semitones` moves them |
 | `chordsIn('F')` | the seven chords of a key, or of a minor one (`'Dm'`) |

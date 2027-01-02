@@ -5,7 +5,6 @@ import { deletePattern, examples, exerciseExamples, loadPatterns, NamedPattern, 
 type Props =
 {
     text: string,
-    kind: NamedPattern['kind'],
     canSave: boolean,
     onLoad: (pattern: NamedPattern) => void
 };
@@ -19,7 +18,7 @@ type State =
 
 const lists = { example: examples, code: codeExamples, exercise: exerciseExamples };
 
-// Loads, saves and deletes patterns and exercises by name
+// Loads, saves and deletes patterns by name
 class PatternLibrary extends React.Component<Props, State>
 {
     state: State = { name: '', saved: loadPatterns(), storageFailed: false };
@@ -47,8 +46,8 @@ class PatternLibrary extends React.Component<Props, State>
         const name = this.state.name.trim();
         if (name && this.props.canSave)
         {
-            const { text, kind } = this.props;
-            this.update(() => savePattern(kind ? { name, text, kind } : { name, text }));
+            const { text } = this.props;
+            this.update(() => savePattern({ name, text }));
         }
     }
 
@@ -76,10 +75,10 @@ class PatternLibrary extends React.Component<Props, State>
     // The list shows the pattern that is in the box, if it is one of them
     private selected = (): string =>
     {
-        const { text, kind } = this.props;
+        const { text } = this.props;
         return Object.entries({ saved: this.state.saved, ...lists }).map(([list, patterns]) =>
         {
-            const index = patterns.findIndex(p => p.text === text && p.kind === kind);
+            const index = patterns.findIndex(p => p.text === text);
             return index >= 0 ? `${list}:${index}` : '';
         }).find(value => value !== '') || '';
     }

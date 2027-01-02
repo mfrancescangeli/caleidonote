@@ -18,19 +18,24 @@ import HearingPanel from './HearingPanel';
 import Judge from './Judge';
 import OptionsPanel, { Options } from './OptionsPanel';
 import PracticeBar, { Practice } from './PracticeBar';
-import { Exercise, exerciseScript, readExercise, writeExercise } from './exercise';
-import { hasCode, Piece, readExercisePiece, readPiece, soundOf, splitPiece, withPracticeOf } from './piece';
+import { Exercise, exerciseScript, findExercise, writeExercise } from './exercise';
+import { hasCode, Piece, readPiece, soundOf, splitPiece } from './piece';
 import { maxTempo, minTempo, PracticeKey, practiceKeys, PracticeSettings, readPracticeSettings, writePracticeSetting } from './practiceSettings';
 import Pin, { Changes } from './Pin';
 import { theme } from './theme';
-import { insertSnippet, Snippet } from './insertSnippet';
-import { examples, exerciseExamples, NamedPattern } from './savedPatterns';
+import { Edit, insertSnippet, Snippet } from './insertSnippet';
+import { examples, NamedPattern } from './savedPatterns';
 import { cheatsheet, codeCheatsheet } from './syntaxExamples';
 import ScriptRunner, { ScriptError } from './script/ScriptRunner';
 import { ParseError } from './pattern/types';
 import { bass, Clef } from './clefs';
 
-type Mode = 'text' | 'exercise';
+// The code without the numbers of its exercise
+function withoutExercise(code: string): string
+{
+    const found = findExercise(code);
+    return found ? `${code.slice(0, found.start)}exercise()${code.slice(found.end)}` : code;
+}
 
 // How long to wait, in milliseconds, before the code plays music that is being typed
 const typingPause = 500;
@@ -50,9 +55,7 @@ type AppState = {
     playing: boolean,
     text: string,
     textError: ParseError | null,
-    mode: Mode,                 // what is shown and playing
-    exerciseText: string,       // see exercise.ts
-    scriptError: ScriptError | null,    // of an exercise too, since it plays as code
+    scriptError: ScriptError | null,
     runCode: string | null,     // the code that was run last
     showSyntax: boolean,
     painter: PainterNote | null,
@@ -92,10 +95,8 @@ class App extends React.Component<{},AppState>
             bars: null,
             roundStatus: null,
             showSyntax: false,
-            mode: 'text',
             text: examples[0].text,
             textError: null,
-            exerciseText: exerciseExamples[0].text,
             scriptError: null,
             runCode: null
         }
@@ -106,11 +107,9 @@ class App extends React.Component<{},AppState>
     // What counts now: the text decides before the user's own settings, and what was changed since before the text
     private settings = (): PracticeSettings => ({ ...this.state.own, ...this.state.pinned, ...this.state.changed });
 
-    private currentText = (): string => this.state.mode === 'exercise' ? this.state.exerciseText : this.state.text;
-
     componentDidMount()
     {
-        this.open('text', this.state.text);
+        this.open(this.state.text);
     }
 
     componentWillUnmount()
@@ -165,47 +164,56 @@ class App extends React.Component<{},AppState>
         this.playText(this.state.text);
     }
 
-    private open = (mode: Mode, text: string) =>
+    private open = (text: string) =>
     {
         this.cursorPlaced = false;
-        this.setState({ mode, pinned: readPracticeSettings(splitPiece(text).head).values, changed: {} });
-        if (mode === 'exercise')
-        {
-            this.setState({ exerciseText: text, textError: null });
-            this.play(readExercisePiece(text));
-        }
-        else
-        {
-            this.setState({ text });
-            this.playText(text);
-        }
+        this.setState({ text, pinned: readPracticeSettings(splitPiece(text).head).values, changed: {} });
+        this.playText(text);
     }
 
-    private show = (mode: Mode) =>
+    private onLoad = ({ text }: NamedPattern) =>
     {
-        if (this.state.mode !== mode)
-        {
-            this.open(mode, mode === 'exercise' ? this.state.exerciseText : this.state.text);
-        }
+        this.open(text);
     }
 
-    private onLoad = ({ text, kind }: NamedPattern) =>
+    // Where its exercise is in the whole text
+    private foundExercise = () =>
     {
-        this.open(kind || 'text', text);
+        const { text } = this.state;
+        const { code } = splitPiece(text);
+        const found = findExercise(code || '');
+        const codeStart = text.length - (code || '').length;
+        return found && { ...found, start: codeStart + found.start, end: codeStart + found.end };
     }
 
+    // From the sliders. They change only its numbers, so it does not wait for Run
     private setExercise = (exercise: Exercise) =>
     {
-        const exerciseText = withPracticeOf(this.state.exerciseText, writeExercise(exercise));
-        this.setState({ exerciseText });
-        this.play(readExercisePiece(exerciseText));
+        const found = this.foundExercise();
+        if (found)
+        {
+            const { text } = this.state;
+            const after = text.slice(0, found.start) + writeExercise(exercise) + text.slice(found.end);
+            this.setState({ text: after });
+            this.playText(after);
+        }
     }
 
-    // To see how it is made, and change more than its numbers
-    private exerciseToText = () =>
+    // All of its code instead of the numbers. It is typed in, so that the browser can undo it
+    private openExercise = () =>
     {
-        const { exerciseText } = this.state;
-        this.open('text', withPracticeOf(exerciseText, `---\n${exerciseScript(readExercise(exerciseText))}`));
+        const found = this.foundExercise();
+        const box = this.patternBox.current;
+        if (found && box)
+        {
+            const { text } = this.state;
+            const script = exerciseScript(found.exercise);
+            const isAlone = (splitPiece(text).code || '').trim().replace(/;$/, '') === text.slice(found.start, found.end);
+            const end = isAlone && text[found.end] === ';' ? found.end + 1 : found.end;
+            // braces keep its names apart from the ones of the other code
+            this.typeIn(box, { start: found.start, end, text: isAlone ? script : `{\n${script.replace(/^(?=.)/gm, '  ')}\n}` });
+            this.run();
+        }
     }
 
     private onTextChange = (text: string) =>
@@ -223,8 +231,9 @@ class App extends React.Component<{},AppState>
         {
             this.playText(text);
         }
-        // Code does something at every letter, so it waits for Run. Music can play without it, if the code is the same
-        else if (result.piece.code === this.state.runCode)
+        // Code does something at every letter, so it waits for Run. Music can play without it, if the code is the same,
+        // and so can the numbers of an exercise
+        else if (withoutExercise(result.piece.code) === withoutExercise(this.state.runCode || ''))
         {
             this.typing = window.setTimeout(() => this.playText(text), typingPause);
         }
@@ -245,15 +254,7 @@ class App extends React.Component<{},AppState>
     // Only how it is practised: the music goes on
     private setPracticeText = (text: string) =>
     {
-        if (this.state.mode === 'exercise')
-        {
-            this.setState({ exerciseText: text });
-            this.readPins(text);
-        }
-        else
-        {
-            this.onTextChange(text);
-        }
+        this.onTextChange(text);
     }
 
     private onSettingsChange = (change: Partial<PracticeSettings>) =>
@@ -282,14 +283,14 @@ class App extends React.Component<{},AppState>
             // it stays as it is, but it is the user's own from now on
             this.setState(({ own }) => ({ own: { ...own, [key]: value } }));
         }
-        this.setPracticeText(writePracticeSetting(this.currentText(), key, isPinned ? null : value));
+        this.setPracticeText(writePracticeSetting(this.state.text, key, isPinned ? null : value));
     }
 
     private onKeepChanges = () =>
     {
         const { changed } = this.state;
         this.setPracticeText((Object.keys(changed) as PracticeKey[])
-            .reduce((text, key) => writePracticeSetting(text, key, changed[key]!), this.currentText()));
+            .reduce((text, key) => writePracticeSetting(text, key, changed[key]!), this.state.text));
     }
 
     private onTogglePlay = () =>
@@ -441,7 +442,7 @@ class App extends React.Component<{},AppState>
     private onPickSnippet = (snippet: Snippet) => {
         if (snippet.kind === 'pattern' && hasCode(snippet.text))
         {
-            this.open('text', snippet.text);
+            this.open(snippet.text);
             return;
         }
         const box = this.patternBox.current;
@@ -454,6 +455,11 @@ class App extends React.Component<{},AppState>
             ? { start: box.selectionStart, end: box.selectionEnd }
             : { start: text.length, end: text.length };
         const edit = insertSnippet(text, selection, snippet);
+        this.typeIn(box, edit);
+    }
+
+    private typeIn = (box: HTMLTextAreaElement, edit: Edit) => {
+        const text = box.value;
         box.focus();
         box.setSelectionRange(edit.start, edit.end);
         // Typing it in for the user keeps the browser's undo working, unlike setting the value
@@ -468,18 +474,16 @@ class App extends React.Component<{},AppState>
 
     render()
     {
-        const { text, textError, painter, showSyntax, mode, exerciseText, scriptError, runCode, pinned, changed,
+        const { text, textError, painter, showSyntax, scriptError, runCode, pinned, changed,
             showOptions, options, microphone, bars, roundStatus } = this.state;
         const { tempo, swing, metronome, backbeats, playNotes, playChords, hideNotes, bars: length } = this.settings();
         const practice = { hideNotes, microphone, length };
-        const isExercise = mode === 'exercise';
         const { code, codeLine } = splitPiece(text);
         const isCode = hasCode(text);
+        const found = findExercise(code || '');
         const scriptMessage = scriptError &&
-            (scriptError.line && !isExercise ? `Line ${codeLine + scriptError.line}: ` : '') + scriptError.message;
+            (scriptError.line ? `Line ${codeLine + scriptError.line}: ` : '') + scriptError.message;
         const error = textError ? `Line ${textError.line}, column ${textError.column}: ${textError.message}` : scriptMessage;
-        const modeButton = (name: string, itsMode: Mode) =>
-            <Button variant={mode === itsMode ? "outlined" : "text"} aria-pressed={mode === itsMode} onClick={() => this.show(itsMode)}>{name}</Button>;
         const pin = (key: PracticeKey) => <Pin setting={key} isOn={pinned[key] !== undefined} onToggle={this.onTogglePin}/>;
         const soundSwitch = (name: string, key: 'metronome' | 'playNotes' | 'playChords', isOn: boolean) =>
             <span className="pinnable">
@@ -493,9 +497,8 @@ class App extends React.Component<{},AppState>
         return (
             <MuiThemeProvider theme={theme}>
                 <PatternLibrary
-                    text={this.currentText()}
-                    kind={isExercise ? 'exercise' : undefined}
-                    canSave={isExercise || textError === null}
+                    text={text}
+                    canSave={textError === null}
                     onLoad={this.onLoad}
                 />
                 <div className="controls">
@@ -514,7 +517,7 @@ class App extends React.Component<{},AppState>
                     <PracticeBar pin={pin} practice={practice} bars={bars} round={roundStatus} isWaiting={this.state.roundWaits}
                         onChange={this.onPracticeChange} onStart={this.onStartRound} onStop={this.stopRound}/>
                     {microphone && <HearingPanel key={this.state.listenAttempt} judge={this.judge}
-                        piece={isExercise ? writeExercise(readExercise(exerciseText)) : soundOf(text)} length={length}
+                        piece={soundOf(text)} length={length}
                         bars={bars} round={roundStatus} bpm={tempo} onListening={this.onListening}
                         transpose={instruments[options.instrument].semitones}
                         isBass={instruments[options.instrument].clef === bass} hearsApp={this.state.playing && (playNotes || playChords)}/>}
@@ -528,30 +531,27 @@ class App extends React.Component<{},AppState>
                     bars={bars} onRound={this.onRound}
                     judge={microphone ? this.judge : null} hideNotes={hideNotes} transpose={instruments[options.instrument].semitones}/>}
                 <div className="editorBar">
-                    {modeButton('Text', 'text')}
-                    {modeButton('Exercise', 'exercise')}
-                    {!isExercise && (isCode
+                    {isCode
                         ? <Button variant="contained" color="primary" title="Ctrl+Enter" onClick={this.run}>Run</Button>
-                        : <Button color="primary" title="To change how the music is played each time, in JavaScript" onClick={this.onAddCode}>Add code</Button>)}
-                    {isExercise
-                        ? <Button className="syntaxButton" color="primary" onClick={this.exerciseToText}>Open as text</Button>
-                        : <Button className="syntaxButton" color="primary" onClick={this.onToggleSyntax} aria-expanded={showSyntax}>
-                            {showSyntax ? "Hide syntax" : "Syntax"}
-                        </Button>}
+                        : <Button color="primary" title="To change how the music is played each time, in JavaScript" onClick={this.onAddCode}>Add code</Button>}
+                    <Button className="syntaxButton" color="primary" onClick={this.onToggleSyntax} aria-expanded={showSyntax}>
+                        {showSyntax ? "Hide syntax" : "Syntax"}
+                    </Button>
                 </div>
-                {isExercise ? <ExercisePanel exercise={readExercise(exerciseText)} error={error} onChange={this.setExercise}/> : <CodeEditor
+                {found && <ExercisePanel exercise={found.exercise} onChange={this.setExercise} onOpen={this.openExercise}/>}
+                <CodeEditor
                     label="Text"
                     text={text}
                     error={error}
                     hint={!isCode ? "Changes play as you type"
-                        : code === runCode ? "Changes to the music play as you type. For the code, press Run (Ctrl+Enter)"
+                        : withoutExercise(code || '') === withoutExercise(runCode || '') ? "Changes to the music play as you type. For the code, press Run (Ctrl+Enter)"
                         : "Press Run (Ctrl+Enter) to play the new code"}
                     inputRef={this.patternBox}
                     onChange={this.onTextChange}
                     onFocus={this.onPatternFocus}
                     onKeyDown={this.onKeyDown}
-                />}
-                {showSyntax && !isExercise && <Cheatsheet sections={isCode ? codeCheatsheet.concat(cheatsheet) : cheatsheet} onPick={this.onPickSnippet}/>}
+                />
+                {showSyntax && <Cheatsheet sections={isCode ? codeCheatsheet.concat(cheatsheet) : cheatsheet} onPick={this.onPickSnippet}/>}
             </MuiThemeProvider>
         );
     }

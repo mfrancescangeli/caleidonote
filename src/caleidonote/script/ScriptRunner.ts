@@ -2,6 +2,7 @@ import { generatePattern, initialStep, Repetition } from '../pattern/generatePat
 import { parseChordName, parseNote, parsePattern } from '../pattern/parsePattern';
 import { generateSteps, Step } from '../pattern/sequence';
 import { ChordItem, Meter, Pattern, Setting, Tuplet } from '../pattern/types';
+import { exerciseLibrary } from '../exercise';
 import { declareMusic } from '../piece';
 import { BarEvent, writeBar } from './writeBar';
 
@@ -77,7 +78,7 @@ export function createReader({ groups, signature }: Above = nothingAbove): (item
     };
 }
 
-const createDefaultWorker = () => new Worker(`${process.env.PUBLIC_URL}/scriptWorker.js?v=5`);
+const createDefaultWorker = () => new Worker(`${process.env.PUBLIC_URL}/scriptWorker.js?v=7`);
 
 // Runs a script in a worker, and keeps some music ready so that the score never has to wait
 export class ScriptRunner
@@ -137,7 +138,7 @@ export class ScriptRunner
         this.waiting = true;
         this.timer = window.setTimeout(() =>
             this.fail({ message: 'The script takes too long. Is there a loop that never ends?', line: null }), maxSeconds * 1000);
-        this.worker.postMessage({ type, url: this.url });
+        this.worker.postMessage(type === 'start' ? { type, url: this.url, library: exerciseLibrary } : { type });
     }
 
     private receive = ({ items, error }: MusicMessage) =>

@@ -1,8 +1,7 @@
-import { readPiece, soundOf, splitPiece, withPracticeOf } from './piece';
+import { readPiece, soundOf, splitPiece } from './piece';
 import { readPracticeSettings, writePracticeSetting } from './practiceSettings';
 import { pieceRepetitions } from './script/runForTests';
 import { codeExamples, examples, exerciseExamples } from './savedPatterns';
-import { readExercise } from './exercise';
 
 const errorOf = text => readPiece(text).error;
 const notes = ({ items }) => items.filter(i => i.kind === 'note').map(i => 'CDEFGAB'[(i.degree + 70) % 7] + (i.alt ? '#b'[i.alt > 0 ? 0 : 1] : '')).join('');
@@ -12,7 +11,7 @@ describe('one text for everything', () =>
 {
     it('reads all the examples', () =>
     {
-        examples.concat(codeExamples).forEach(({ text }) => expect(errorOf(text)).toBe(undefined));
+        examples.concat(codeExamples, exerciseExamples).forEach(({ text }) => expect(errorOf(text)).toBe(undefined));
         codeExamples.forEach(({ text }) => expect(readPiece(text).piece.code).toBeTruthy());
     });
 
@@ -63,6 +62,28 @@ describe('one text for everything', () =>
         expect(() => pieceRepetitions("key: C D\n---\nbar('x16-', 'C');")).toThrow('ends with a tie');
     });
 
+    it('lets the code take only the notes, or only the chords', () =>
+    {
+        const lick = 'lick = "Dm7" D2F ^A4- | "G7" ^A4 (3c2zB, |]\n---\n';
+        const four = "'x4 x4 x4 x4'";
+        expect(play(`${lick}bar(${four}, lick)`, 1)).toEqual(['DFA#C']);
+        expect(play(`${lick}bar(${four}, notesOf(lick).slice(1))`, 1)).toEqual(['FA#CB']);
+        expect(play(`L: 1/4\n${lick}bar(${four}, notesOf(music).reverse())`, 1)).toEqual(['BCA#F']);
+        const names = text => pieceRepetitions(text)[0].items.filter(i => i.kind === 'chord').length;
+        expect(names(`${lick}bar(${four}, 'C', { chord: chords(lick)[1] })`)).toBe(1);
+        expect(names(`a1 = "Dm7" "G7" | "C" |\n---\nbar(${four}, line(a1))`)).toBe(2);
+    });
+
+    it('has examples that use their music', () =>
+    {
+        const unused = codeExamples.filter(({ text }) =>
+        {
+            const { music, code } = readPiece(text).piece;
+            return !Object.keys(music).some(name => new RegExp(`\\b${name}\\b`).test(code));
+        });
+        expect(unused.map(e => e.name)).toEqual(['Random chords, only code']);
+    });
+
     it('knows when only the way to practise changes', () =>
     {
         expect(soundOf('tempo: 90\n\nkey: C % a\nCD')).toBe(soundOf('key: C % a\nswing: hard\nCD\n---\n'));
@@ -95,12 +116,4 @@ describe('practice settings in the text', () =>
         ['in an empty text', '', 'tempo', 90, 'tempo: 90\n'],
     ].forEach(([title, before, key, value, after]) =>
         it(`are written: ${title}`, () => expect(writePracticeSetting(before, key, value)).toBe(after)));
-
-    it('go with an exercise, without changing its numbers', () =>
-    {
-        const { text } = exerciseExamples[4];
-        const pinned = withPracticeOf('tempo: 90\nplay notes: on', text);
-        expect(readPracticeSettings(pinned).values).toEqual({ tempo: 90, playNotes: true });
-        expect(readExercise(pinned)).toEqual(readExercise(text));
-    });
 });
