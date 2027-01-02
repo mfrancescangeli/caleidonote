@@ -25,7 +25,6 @@ import Pin, { Changes } from './Pin';
 import { theme } from './theme';
 import { Edit, insertSnippet, Snippet } from './insertSnippet';
 import { examples } from './savedPatterns';
-import { cheatsheet, codeCheatsheet } from './syntaxExamples';
 import ScriptRunner, { ScriptError } from './script/ScriptRunner';
 import { ParseError } from './pattern/types';
 import { bass, Clef } from './clefs';
@@ -483,24 +482,6 @@ class App extends React.Component<{},AppState>
         }
     }
 
-    // It starts with all of the music, to be changed from there
-    private onAddCode = () => {
-        const { text } = this.state;
-        const { head } = splitPiece(text);
-        const after = `${head.replace(/\s+$/, '')}\n---\nplay(music);`;
-        this.readPins(after);
-        this.setState({ text: after }, () =>
-        {
-            const box = this.patternBox.current;
-            if (box)
-            {
-                box.focus();
-                box.setSelectionRange(after.length, after.length);
-            }
-        });
-        this.playText(after);
-    }
-
     private onPatternFocus = () => {
         this.cursorPlaced = true;
     }
@@ -510,11 +491,6 @@ class App extends React.Component<{},AppState>
     }
 
     private onPickSnippet = (snippet: Snippet) => {
-        if (snippet.kind === 'pattern' && hasCode(snippet.text))
-        {
-            this.open(snippet.text);
-            return;
-        }
         const box = this.patternBox.current;
         if (!box)
         {
@@ -525,7 +501,14 @@ class App extends React.Component<{},AppState>
             ? { start: box.selectionStart, end: box.selectionEnd }
             : { start: text.length, end: text.length };
         const edit = insertSnippet(text, selection, snippet);
+        const hadCode = hasCode(text);
         this.typeIn(box, edit);
+        // code waits for Replay while it is written, but an example that was picked can be heard at once
+        if (snippet.kind === 'pattern' ? hasCode(snippet.text) : snippet.kind === 'code' && !hadCode)
+        {
+            this.startSound(box.value);
+            this.playText(box.value);
+        }
     }
 
     private typeIn = (box: HTMLTextAreaElement, edit: Edit) => {
@@ -600,7 +583,6 @@ class App extends React.Component<{},AppState>
                     bars={bars} onRound={this.onRound}
                     judge={microphone ? this.judge : null} hideNotes={hideNotes} transpose={instruments[options.instrument].semitones}/>}
                 <div className="editorBar">
-                    {!isCode && <Button color="primary" title="To change how the music is played each time, in JavaScript" onClick={this.onAddCode}>Add code</Button>}
                     <Button className="syntaxButton" color="primary" onClick={this.onToggleSyntax} aria-expanded={showSyntax}>
                         {showSyntax ? "Hide syntax" : "Syntax"}
                     </Button>
@@ -617,7 +599,7 @@ class App extends React.Component<{},AppState>
                     onFocus={this.onPatternFocus}
                     onKeyDown={this.onKeyDown}
                 />
-                {showSyntax && <Cheatsheet sections={isCode ? codeCheatsheet.concat(cheatsheet) : cheatsheet} onPick={this.onPickSnippet}/>}
+                {showSyntax && <Cheatsheet isCode={isCode} onPick={this.onPickSnippet}/>}
             </MuiThemeProvider>
         );
     }

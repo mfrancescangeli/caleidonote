@@ -1036,6 +1036,38 @@
     margin: 0 0 14px;
     color: var(--quiet);
 }
+.cheatsheet h3
+{
+    margin: 0 0 8px;
+    font-size: 18px;
+    outline: none;
+}
+.cheatsheet p code
+{
+    font-family: var(--code);
+}
+.cheatsheetParts
+{
+    margin-left: 12px;
+    white-space: nowrap;
+}
+.cheatsheetParts button
+{
+    min-height: 32px;
+    padding: 0 8px;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    cursor: pointer;
+}
+.cheatsheetEntry button:disabled
+{
+    border-color: transparent;
+    background: none;
+    opacity: 0.7;
+    cursor: default;
+}
 .cheatsheetSections
 {
     columns: 380px;

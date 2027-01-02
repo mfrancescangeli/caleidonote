@@ -25,6 +25,9 @@ type Line = Selection & { codeEnd: number, isSetting: boolean, isBlank: boolean 
 const settingStart = new RegExp(`^\\s*(${practiceNames.join('|')}|[A-Za-z]+)\\s*:`);
 const orderAtEnd = /\s+(pingpong|shuffle|random)$/;
 
+// Code that can be all of the code, and not only a part of it
+export const playsAlone = (code: string): boolean => /;$/.test(code) && /\b(bar|play|exercise)\(/.test(code);
+
 function readLines(text: string): Line[]
 {
     let start = 0;
@@ -78,7 +81,7 @@ export function insertSnippet(all: string, selection: Selection, snippet: Snippe
         {
             return { ...selection, text: snippet.text };
         }
-        const before = code === null ? '\n---\n' : code && !code.endsWith('\n') ? '\n' : '';
+        const before = code === null ? (text && !text.endsWith('\n') ? '\n---\n' : '---\n') : code && !code.endsWith('\n') ? '\n' : '';
         return { start: all.length, end: all.length, text: before + snippet.text };
     }
     // not in the code

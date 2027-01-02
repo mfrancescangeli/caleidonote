@@ -1,5 +1,6 @@
-import { insertSnippet } from './insertSnippet';
-import { cheatsheet } from './syntaxExamples';
+import { insertSnippet, playsAlone } from './insertSnippet';
+import { pieceRepetitions } from './script/runForTests';
+import { cheatsheet, codeCheatsheet } from './syntaxExamples';
 import { readPiece } from './piece';
 
 // | marks the cursor
@@ -34,6 +35,8 @@ describe('inserting from the cheatsheet', () =>
         ['code goes at the cursor', 'C\n---\nplay(|)', 'code', 'music', 'C\n---\nplay(music|)'],
         ['code goes below the music', 'C|\n---\nbar()', 'code', 'bar()', 'C\n---\nbar()\nbar()|'],
         ['code starts a part of its own', 'C|', 'code', 'bar()', 'C\n---\nbar()|'],
+        ['code does not leave an empty line', 'C\n|', 'code', 'bar()', 'C\n---\nbar()|'],
+        ['code goes into an empty box', '|', 'code', 'bar()', '---\nbar()|'],
         ['a pattern replaces everything', 'C|D', 'pattern', 'key: C\nE', 'key: C\nE|'],
     ];
 
@@ -48,6 +51,19 @@ describe('inserting from the cheatsheet', () =>
     it('replaces the selected notes', () =>
     {
         expect(insertSnippet('CDE', { start: 1, end: 2 }, { kind: 'notes', text: 'G' })).toEqual({ start: 1, end: 2, text: 'G' });
+    });
+
+    it('can start the code with any line that plays alone', () =>
+    {
+        const text = '"Dm7" DFAc | "G7" G4 B4 |';
+        const lines = [].concat(...codeCheatsheet.map(({ entries }) => [].concat(...entries.map(({ snippets }) => snippets))))
+            .filter(snippet => snippet.kind === 'code' && playsAlone(snippet.text));
+        expect(lines.length).toBeGreaterThan(10);
+        lines.forEach(snippet =>
+        {
+            const edit = insertSnippet(text, { start: 0, end: 0 }, snippet);
+            expect(pieceRepetitions(text.slice(0, edit.start) + edit.text).length).toBeGreaterThan(0);
+        });
     });
 
     // whatever is clicked, and wherever the cursor is, the result can be played
